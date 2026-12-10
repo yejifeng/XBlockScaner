@@ -14,7 +14,7 @@ JAVA_HOME=/Applications/RustRover.app/Contents/jbr/Contents/Home ./gradlew runCl
 
 - 换机器时需自备 JDK 21+，不要在本工程固化本机绝对路径。
 - 首次构建需下载依赖并 remap Minecraft，约 4~5 分钟；无测试套件，验证方式 = 编译通过 + `runClient` 进游戏手测。
-- 构建产物：`build/libs/xblockscaner-<版本>.jar`（版本号在 `gradle.properties` 的 `mod_version`）。
+- 构建产物：`build/libs/xblockscaner-<mod_version>+<minecraft_version>.jar`（如 `xblockscaner-2.0.0+1.21.11.jar`，版本号来自 `gradle.properties`）。
 - 目录名 `XBlockScaner` 仅作工程目录名；mod id 固定为小写 `xblockscaner`。
 
 ## 项目概述
