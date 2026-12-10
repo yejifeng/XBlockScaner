@@ -1,0 +1,3 @@
+git checkout mc-26.3 && git tag v2.0.0+26.3 && git push origin v2.0.0+26.3
+git checkout mc-26.2 && git tag v2.0.0+26.2 && git push origin v2.0.0+26.2
+git checkout mc-1.21.11 && git tag v2.0.0+1.21.11 && git push origin v2.0.0+1.21.11
