@@ -84,7 +84,7 @@ public class ModConfigScreen extends Screen {
     }
 
     private static String keyName(int keyCode) {
-        InputConstants.Key key = InputConstants.Type.KEYBOARD.getOrCreate(keyCode);
+        InputConstants.Key key = InputConstants.Type.KEYSYM.getOrCreate(keyCode);
         return key == null ? "未知" : key.getDisplayName().getString();
     }
 
@@ -110,7 +110,7 @@ public class ModConfigScreen extends Screen {
         return keyCode == InputConstants.KEY_LCONTROL || keyCode == InputConstants.KEY_RCONTROL
                 || keyCode == InputConstants.KEY_LALT || keyCode == InputConstants.KEY_RALT
                 || keyCode == InputConstants.KEY_LSHIFT || keyCode == InputConstants.KEY_RSHIFT
-                || keyCode == InputConstants.KEY_LGUI || keyCode == InputConstants.KEY_RGUI;
+                || keyCode == InputConstants.KEY_LSUPER || keyCode == InputConstants.KEY_RSUPER;
     }
 
     /** HUD 显示高度滑块：5%~95%，名称与百分值常显 */

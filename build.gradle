@@ -31,7 +31,7 @@ dependencies {
 
     implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
 
-    implementation "com.terraformersmc:modmenu:21.0.3"
+    implementation "com.terraformersmc:modmenu:20.0.5"
 }
 
 processResources {
