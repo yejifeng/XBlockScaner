@@ -27,6 +27,8 @@ import org.daemony.xblockscaner.config.ModConfig;
 public class BlockScanner {
     private static final BlockScanner INSTANCE = new BlockScanner();
     private static final long SCAN_COOLDOWN_MS = 2000;
+    /** 渲染与 HUD 计数共用的距离裁剪半径（格） */
+    public static final double CULL_DISTANCE = 256.0;
     /** 会话内条目上限，超出时按距玩家距离淘汰最远条目，防止长时间跑图无限增长 */
     private static final int MAX_SAVED_BLOCKS = 20000;
 
@@ -91,8 +93,12 @@ public class BlockScanner {
         return blocksSnapshot;
     }
 
-    public int getAntiXrayCount() {
-        return enabled ? antiXrayBlocks.size() : 0;
+    public int getAntiXrayCountNear(double x, double y, double z, double maxDistSq) {
+        if (!enabled) return 0;
+        int count = 0;
+        for (BlockPos pos : antiXrayBlocks)
+            if (pos.getSquaredDistance(x, y, z) <= maxDistSq) count++;
+        return count;
     }
 
     public List<BlockPos> getDebrisItems(MinecraftClient client) {

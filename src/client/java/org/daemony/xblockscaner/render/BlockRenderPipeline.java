@@ -110,10 +110,10 @@ public class BlockRenderPipeline {
             // ── 反矿透真残骸 → 蓝色填充框 ──
             List<BlockPos> antiXray = BlockScanner.getInstance().getAntiXrayBlocks();
             World world = MinecraftClient.getInstance().world;
-            double maxDistSq = 256.0 * 256.0;
+            double maxDistSq = BlockScanner.CULL_DISTANCE * BlockScanner.CULL_DISTANCE;
             for (BlockPos ap : antiXray) {
                 // 距离裁剪 + 方块校验：防止已挖除/失效坐标渲染幻影框，并控制顶点开销
-                if (Vec3d.of(ap).squaredDistanceTo(camera) > maxDistSq) continue;
+                if (ap.getSquaredDistance(camera) > maxDistSq) continue;
                 if (world == null || !world.getBlockState(ap).isOf(Blocks.ANCIENT_DEBRIS)) continue;
                 renderFilledBox(positionMatrix, buffer,
                         ap.getX(), ap.getY(), ap.getZ(), ap.getX()+1, ap.getY()+1, ap.getZ()+1,

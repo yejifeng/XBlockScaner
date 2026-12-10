@@ -18,7 +18,9 @@ public class ScanHud {
         if (!ModConfig.blockScanner()) return;
         if (!BlockScanner.getInstance().isEnabled()) return;
 
-        int blocks = BlockScanner.getInstance().getAntiXrayCount();
+        int blocks = BlockScanner.getInstance().getAntiXrayCountNear(
+                client.player.getX(), client.player.getY(), client.player.getZ(),
+                BlockScanner.CULL_DISTANCE * BlockScanner.CULL_DISTANCE);
         int items = BlockScanner.getInstance().getDebrisItems(client).size();
 
         String blocksText = "远古残骸" + blocks + "个";
