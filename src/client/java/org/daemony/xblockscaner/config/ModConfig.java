@@ -1,0 +1,119 @@
+package org.daemony.xblockscaner.config;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import net.fabricmc.loader.api.FabricLoader;
+import org.lwjgl.glfw.GLFW;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+/**
+ * 功能总开关与 HUD 配置（config/xblockscaner.json）。
+ * 设为 false 则彻底关闭对应功能，不响应快捷键也不执行任何逻辑。
+ */
+public class ModConfig {
+    // 修饰键位掩码
+    public static final int MOD_CTRL = 1;
+    public static final int MOD_ALT = 2;
+    public static final int MOD_SHIFT = 4;
+
+    private static final int CONFIG_VERSION = 2;
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final Path CONFIG_PATH = FabricLoader.getInstance()
+            .getConfigDir().resolve("xblockscaner.json");
+
+    private static ConfigData data = new ConfigData();
+
+    static {
+        load();
+    }
+
+    public static boolean blockScanner() { return data.blockScanner; }
+    public static void setBlockScanner(boolean v) { data.blockScanner = v; save(); }
+
+    public static int scanRadiusChunks() {
+        return Math.max(1, Math.min(16, data.scanRadiusChunks));
+    }
+    public static void setScanRadiusChunks(int v) {
+        data.scanRadiusChunks = Math.max(1, Math.min(16, v));
+        save();
+    }
+
+    public static int hudHeightPercent() {
+        return Math.max(5, Math.min(95, data.hudHeightPercent));
+    }
+    public static void setHudHeightPercent(int v) {
+        data.hudHeightPercent = Math.max(5, Math.min(95, v));
+        save();
+    }
+
+    public static int toggleKeyCode() { return data.toggleKeyCode; }
+    public static int toggleKeyMods() { return data.toggleKeyMods; }
+    public static void setToggleBinding(int keyCode, int mods) {
+        data.toggleKeyCode = keyCode;
+        data.toggleKeyMods = mods;
+        save();
+    }
+
+    public static int clearKeyCode() { return data.clearKeyCode; }
+    public static int clearKeyMods() { return data.clearKeyMods; }
+    public static void setClearBinding(int keyCode, int mods) {
+        data.clearKeyCode = keyCode;
+        data.clearKeyMods = mods;
+        save();
+    }
+
+    /** 修饰键是否与绑定完全一致（精确匹配，避免无修饰的键被 Ctrl/Alt/Shift 误触发） */
+    public static boolean matchesMods(int mods, boolean ctrl, boolean alt, boolean shift) {
+        return ((mods & MOD_CTRL) != 0) == ctrl
+                && ((mods & MOD_ALT) != 0) == alt
+                && ((mods & MOD_SHIFT) != 0) == shift;
+    }
+
+    public static ConfigData getData() { return data; }
+
+    public static void load() {
+        try {
+            if (!Files.exists(CONFIG_PATH)) {
+                save();
+                return;
+            }
+            String json = Files.readString(CONFIG_PATH, StandardCharsets.UTF_8);
+            ConfigData loaded = GSON.fromJson(json, ConfigData.class);
+            if (loaded != null) data = loaded;
+            // 旧版（无版本号）清除键固定为 Ctrl+键：迁移时补回 Ctrl 修饰
+            if (data.configVersion < CONFIG_VERSION) {
+                data.clearKeyMods = MOD_CTRL;
+                data.configVersion = CONFIG_VERSION;
+            }
+            // 旧配置文件缺失字段（Gson 反序列化不执行字段初始化，缺失值为 0）→ 回退默认值
+            if (data.toggleKeyCode <= 0) data.toggleKeyCode = GLFW.GLFW_KEY_X;
+            if (data.clearKeyCode <= 0) data.clearKeyCode = GLFW.GLFW_KEY_X;
+            if (data.hudHeightPercent <= 0) data.hudHeightPercent = 25;
+        } catch (Exception e) {
+            e.printStackTrace();
+            data = new ConfigData();
+        }
+    }
+
+    public static void save() {
+        try {
+            Files.createDirectories(CONFIG_PATH.getParent());
+            Files.writeString(CONFIG_PATH, GSON.toJson(data), StandardCharsets.UTF_8);
+        } catch (IOException ignored) {}
+    }
+
+    public static class ConfigData {
+        public boolean blockScanner = true;
+        public int scanRadiusChunks = 9;
+        public int hudHeightPercent = 25;
+        public int toggleKeyCode = GLFW.GLFW_KEY_X;
+        public int toggleKeyMods = 0;
+        public int clearKeyCode = GLFW.GLFW_KEY_X;
+        public int clearKeyMods = MOD_CTRL;
+        public int configVersion = CONFIG_VERSION;
+    }
+}

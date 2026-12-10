@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "id": "xblockscaner",
+  "version": "${version}",
+  "name": "XBlockScaner",
+  "description": "下界残骸方块与掉落物扫描，穿墙高亮显示。",
+  "authors": [],
+  "contact": {},
+  "license": "All-Rights-Reserved",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "org.daemony.xblockscaner.XBlockScanerClient"
+    ],
+    "modmenu": [
+      "org.daemony.xblockscaner.ModMenuIntegration"
+    ]
+  },
+  "mixins": [
+    {
+      "config": "xblockscaner.client.mixins.json",
+      "environment": "client"
+    }
+  ],
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "fabric-api": "*",
+    "minecraft": "${minecraft_version}"
+  }
+}
