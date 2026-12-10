@@ -64,4 +64,4 @@ JAVA_HOME=/path/to/jdk-25 ./gradlew build
 
 ## 许可证
 
-All-Rights-Reserved。
+MIT（见 [LICENSE](LICENSE)）。

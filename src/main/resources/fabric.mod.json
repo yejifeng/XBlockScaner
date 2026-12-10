@@ -8,7 +8,7 @@
     "Daemony"
   ],
   "contact": {},
-  "license": "All-Rights-Reserved",
+  "license": "MIT",
   "icon": "assets/xblockscaner/icon.png",
   "environment": "client",
   "entrypoints": {
