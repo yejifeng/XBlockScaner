@@ -80,8 +80,6 @@ public class ModConfig {
                 && ((mods & MOD_SHIFT) != 0) == shift;
     }
 
-    public static ConfigData getData() { return data; }
-
     public static void load() {
         try {
             if (!Files.exists(CONFIG_PATH)) {

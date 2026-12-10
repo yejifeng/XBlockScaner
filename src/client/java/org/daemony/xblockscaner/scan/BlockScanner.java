@@ -90,7 +90,7 @@ public class BlockScanner {
     public List<BlockPos> getAntiXrayBlocks() {
         if (!enabled) return Collections.emptyList();
         if (blocksDirty) {
-            blocksSnapshot = new ArrayList<>(antiXrayBlocks);
+            blocksSnapshot = Collections.unmodifiableList(new ArrayList<>(antiXrayBlocks));
             blocksDirty = false;
         }
         return blocksSnapshot;
