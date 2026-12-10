@@ -16,6 +16,7 @@ import org.joml.Vector3f;
 import org.joml.Vector4f;
 import org.lwjgl.system.MemoryUtil;
 
+import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.MappableRingBuffer;
 import net.minecraft.client.gl.RenderPipelines;
@@ -26,6 +27,7 @@ import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.World;
 
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
@@ -68,13 +70,19 @@ public class BlockRenderPipeline {
         WorldRenderEvents.BEFORE_TRANSLUCENT.register(this::render);
     }
 
+    private static long lastErrorLogMs;
+
     private void render(WorldRenderContext context) {
         try {
             if (extract(context)) {
                 drawFilledThroughWalls(FILLED_THROUGH_WALLS);
             }
         } catch (Exception e) {
-            System.err.println("[XBlockScaner] Render error: " + e.getMessage());
+            long now = System.currentTimeMillis();
+            if (now - lastErrorLogMs > 5000) {
+                lastErrorLogMs = now;
+                System.err.println("[XBlockScaner] Render error: " + e.getMessage());
+            }
             buffer = null;
         }
     }
@@ -101,7 +109,12 @@ public class BlockRenderPipeline {
 
             // ── 反矿透真残骸 → 蓝色填充框 ──
             List<BlockPos> antiXray = BlockScanner.getInstance().getAntiXrayBlocks();
+            World world = MinecraftClient.getInstance().world;
+            double maxDistSq = 256.0 * 256.0;
             for (BlockPos ap : antiXray) {
+                // 距离裁剪 + 方块校验：防止已挖除/失效坐标渲染幻影框，并控制顶点开销
+                if (Vec3d.of(ap).squaredDistanceTo(camera) > maxDistSq) continue;
+                if (world == null || !world.getBlockState(ap).isOf(Blocks.ANCIENT_DEBRIS)) continue;
                 renderFilledBox(positionMatrix, buffer,
                         ap.getX(), ap.getY(), ap.getZ(), ap.getX()+1, ap.getY()+1, ap.getZ()+1,
                         0.3f, 0.5f, 1f, 0.7f);

@@ -1,21 +1,11 @@
 package org.daemony.xblockscaner.scan;
 
-import java.io.Reader;
-import java.io.Writer;
-import java.nio.file.AtomicMoveNotSupportedException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-
-import com.google.gson.Gson;
-
-import net.fabricmc.loader.api.FabricLoader;
 
 import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
@@ -37,12 +27,8 @@ import org.daemony.xblockscaner.config.ModConfig;
 public class BlockScanner {
     private static final BlockScanner INSTANCE = new BlockScanner();
     private static final long SCAN_COOLDOWN_MS = 2000;
-    private static final Path SAVE_FILE = FabricLoader.getInstance()
-            .getGameDir().resolve("xblockscaner_scanner.json");
-    private static final Path SAVE_TMP = SAVE_FILE.resolveSibling("xblockscaner_scanner.json.tmp");
-    /** 存档条目上限，超出时按距玩家距离淘汰最远条目，防止无限增长 */
+    /** 会话内条目上限，超出时按距玩家距离淘汰最远条目，防止长时间跑图无限增长 */
     private static final int MAX_SAVED_BLOCKS = 20000;
-    private static final Gson GSON = new Gson();
 
     private volatile boolean enabled = false;
     private final Set<BlockPos> antiXrayBlocks = new HashSet<>();
@@ -70,16 +56,15 @@ public class BlockScanner {
     public void toggle(MinecraftClient client) {
         enabled = !enabled;
         if (enabled) {
-            loadPositions();
             lastCenterChunkX = Integer.MAX_VALUE;
             lastCenterChunkZ = Integer.MAX_VALUE;
             lastScanTime = 0;
             if (client.player != null)
                 client.player.sendMessage(Text.literal("§6[XBlockScaner] §aON"), true);
         } else {
-            savePositions();
             antiXrayBlocks.clear();
             blocksDirty = true;
+            scanInProgress = false;
             if (client.player != null)
                 client.player.sendMessage(Text.literal("§6[XBlockScaner] §cOFF"), true);
         }
@@ -88,53 +73,11 @@ public class BlockScanner {
     public void clearAll(MinecraftClient client) {
         antiXrayBlocks.clear();
         blocksDirty = true;
-        savePositions();
         lastCenterChunkX = Integer.MAX_VALUE;
         lastCenterChunkZ = Integer.MAX_VALUE;
         lastScanTime = 0;
         if (client.player != null)
             client.player.sendMessage(Text.literal("§6[XBlockScaner] §c已重新扫描"), true);
-    }
-
-    // ==================== 持久化 ====================
-
-    private void savePositions() {
-        try {
-            List<int[]> a = new ArrayList<>();
-            for (BlockPos pos : antiXrayBlocks)
-                a.add(new int[]{pos.getX(), pos.getY(), pos.getZ()});
-            SaveData data = new SaveData();
-            data.antiXrayBlocks = a;
-            try (Writer w = Files.newBufferedWriter(SAVE_TMP)) {
-                GSON.toJson(data, w);
-            }
-            // 原子替换，避免中断写入产生截断 JSON
-            try {
-                Files.move(SAVE_TMP, SAVE_FILE,
-                        StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } catch (AtomicMoveNotSupportedException e) {
-                Files.move(SAVE_TMP, SAVE_FILE, StandardCopyOption.REPLACE_EXISTING);
-            }
-        } catch (Exception e) {
-            System.err.println("[XBlockScaner] 保存扫描结果失败: " + e.getMessage());
-        }
-    }
-
-    private void loadPositions() {
-        try {
-            if (!Files.exists(SAVE_FILE)) return;
-            SaveData data;
-            try (Reader r = Files.newBufferedReader(SAVE_FILE)) {
-                data = GSON.fromJson(r, SaveData.class);
-            }
-            if (data != null && data.antiXrayBlocks != null) {
-                for (int[] arr : data.antiXrayBlocks)
-                    antiXrayBlocks.add(new BlockPos(arr[0], arr[1], arr[2]));
-            }
-        } catch (Exception e) {
-            System.err.println("[XBlockScaner] 读取扫描结果失败: " + e.getMessage());
-        }
-        blocksDirty = true;
     }
 
     // ==================== 查询 ====================
@@ -181,14 +124,17 @@ public class BlockScanner {
         if (!enabled) return;
         World world = client.world;
         if (world == null) {
-            if (lastWorld != null) { savePositions(); lastWorld = null; }
+            lastWorld = null;
             return;
         }
         if (client.player == null) return;
 
+        // 切换世界/维度：清空结果并从头重扫，避免跨维度坐标串扰
         if (world != lastWorld) {
             lastWorld = world;
-            loadPositions();
+            antiXrayBlocks.clear();
+            blocksDirty = true;
+            debrisCacheTime = 0;
             lastCenterChunkX = Integer.MAX_VALUE;
             lastCenterChunkZ = Integer.MAX_VALUE;
             lastScanTime = 0;
@@ -231,7 +177,11 @@ public class BlockScanner {
             // 本轮完成，清理已消失/已挖掉的残骸
             antiXrayBlocks.removeIf(pos -> {
                 if (!inChunkRange(pos, minCX, maxCX, minCZ, maxCZ)) return false;
-                if (!world.isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4)) return false;
+                int posCX = pos.getX() >> 4, posCZ = pos.getZ() >> 4;
+                // 3×3 邻域未全部加载时无法可靠判定真伪，保守保留
+                for (int dx = -1; dx <= 1; dx++)
+                    for (int dz = -1; dz <= 1; dz++)
+                        if (!world.isChunkLoaded(posCX + dx, posCZ + dz)) return false;
                 var bs = world.getBlockState(pos);
                 // 方块已不是残骸（被挖掉）→ 清除
                 if (!bs.isOf(Blocks.ANCIENT_DEBRIS)) return true;
@@ -244,7 +194,7 @@ public class BlockScanner {
         }
     }
 
-    /** 超出上限时按距玩家距离淘汰最远条目，防止存档无限增长 */
+    /** 超出上限时按距玩家距离淘汰最远条目，防止会话内无限增长 */
     private void pruneIfOversized(BlockPos center) {
         if (antiXrayBlocks.size() <= MAX_SAVED_BLOCKS) return;
         List<BlockPos> sorted = new ArrayList<>(antiXrayBlocks);
@@ -338,12 +288,5 @@ public class BlockScanner {
         // chunk 数据未就绪（空 section）→ 不当空气
         if (section == null || section.isEmpty()) return false;
         return world.getBlockState(pos).isAir();
-    }
-
-    // ==================== 持久化数据结构 ====================
-
-    @SuppressWarnings("unused")
-    private static class SaveData {
-        List<int[]> antiXrayBlocks;
     }
 }
