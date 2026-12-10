@@ -27,6 +27,9 @@ public class ModConfig {
     private static final int CONFIG_VERSION = 2;
     /** GLFW 键盘键码上限（GLFW_KEY_LAST / KEY_MENU） */
     private static final int GLFW_KEY_LAST = 348;
+
+    /** GLFW 键盘键码合法范围（GLFW_KEY_SPACE..GLFW_KEY_LAST） */
+    public static boolean isValidKeyCode(int code) { return code >= 32 && code <= GLFW_KEY_LAST; }
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path CONFIG_PATH = FabricLoader.getInstance()
             .getConfigDir().resolve("xblockscaner.json");
@@ -98,12 +101,17 @@ public class ModConfig {
                 if (!root.has("configVersion") || root.get("configVersion").isJsonNull()) {
                     loaded.configVersion = 0;
                 }
+                if (!root.has("keyCodeType") || root.get("keyCodeType").isJsonNull()) {
+                    // 旧配置无键码类型：26.3 的 v3 配置视为 sdl，其余视为 glfw
+                    loaded.keyCodeType = loaded.configVersion > CONFIG_VERSION ? "sdl" : "glfw";
+                }
                 data = loaded;
             }
             int version = data.configVersion;
-            boolean migrated = version != CONFIG_VERSION;
-            if (version > CONFIG_VERSION) {
-                // 26.3 起键码为 SDL scancode，与 26.2 的 GLFW 键码不兼容：备份后重置默认
+            boolean fromSdl = "sdl".equals(data.keyCodeType);
+            boolean oldVersion = version < CONFIG_VERSION;
+            if (fromSdl) {
+                // 来自 26.3 的 SDL scancode 配置：备份后重置为 GLFW 默认
                 try {
                     Files.copy(CONFIG_PATH, CONFIG_PATH.resolveSibling("xblockscaner.json.pre-262.bak"),
                             StandardCopyOption.REPLACE_EXISTING);
@@ -112,16 +120,18 @@ public class ModConfig {
                 data.toggleKeyMods = 0;
                 data.clearKeyCode = InputConstants.KEY_X;
                 data.clearKeyMods = MOD_CTRL;
-            } else if (version < CONFIG_VERSION) {
+                data.configVersion = CONFIG_VERSION;
+            } else if (oldVersion) {
                 // 旧版（无版本号）清除键固定为 Ctrl+键：迁移时补回 Ctrl 修饰
                 data.clearKeyMods = MOD_CTRL;
+                data.configVersion = CONFIG_VERSION;
             }
-            if (migrated) data.configVersion = CONFIG_VERSION;
-            // 缺失或非法键码（非正数/超出 GLFW 键码上限）→ 回退默认值
-            if (data.toggleKeyCode < 32 || data.toggleKeyCode > GLFW_KEY_LAST) {
+            data.keyCodeType = "glfw";
+            // 缺失或非法键码 → 回退默认值
+            if (!isValidKeyCode(data.toggleKeyCode)) {
                 data.toggleKeyCode = InputConstants.KEY_X;
             }
-            if (data.clearKeyCode < 32 || data.clearKeyCode > GLFW_KEY_LAST) {
+            if (!isValidKeyCode(data.clearKeyCode)) {
                 data.clearKeyCode = InputConstants.KEY_X;
             }
             if (data.hudHeightPercent <= 0) data.hudHeightPercent = 25;
@@ -130,7 +140,7 @@ public class ModConfig {
                     && data.toggleKeyMods == data.clearKeyMods) {
                 data.clearKeyMods ^= MOD_CTRL;
             }
-            if (migrated) save();
+            if (fromSdl || oldVersion) save();
         } catch (Exception e) {
             System.err.println("[XBlockScaner] 配置读取失败，重置默认: " + e.getMessage());
             // 先备份原文件，避免暂时性 IO 错误导致可恢复配置被覆盖
@@ -168,6 +178,7 @@ public class ModConfig {
         public int toggleKeyMods = 0;
         public int clearKeyCode = InputConstants.KEY_X;
         public int clearKeyMods = MOD_CTRL;
+        public String keyCodeType = "glfw";
         public int configVersion = CONFIG_VERSION;
     }
 }

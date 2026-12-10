@@ -21,6 +21,7 @@ public class ModConfigScreen extends Screen {
     private int listeningFor;
     private boolean captureConflict;
     private boolean captureUnsupported;
+    private boolean captureInvalidKey;
 
     public ModConfigScreen(Screen parent) {
         super(Component.literal("XBlockScaner 配置"));
@@ -65,7 +66,9 @@ public class ModConfigScreen extends Screen {
     private void addKeyButton(int cx, int y, int captureTarget, String label, int keyCode, int mods) {
         String text;
         if (listeningFor == captureTarget) {
-            if (captureUnsupported) {
+            if (captureInvalidKey) {
+                text = "§c该按键不受支持（Esc 取消）";
+            } else if (captureUnsupported) {
                 text = "§c仅支持 Ctrl/Alt/Shift（Esc 取消）";
             } else if (captureConflict) {
                 text = "§c组合已被占用，请按其它组合（Esc 取消）";
@@ -79,6 +82,7 @@ public class ModConfigScreen extends Screen {
             listeningFor = captureTarget;
             captureConflict = false;
             captureUnsupported = false;
+            captureInvalidKey = false;
             rebuildWidgets();
         }).bounds(cx - 120, y, 240, 20).build());
     }
@@ -149,6 +153,7 @@ public class ModConfigScreen extends Screen {
         listeningFor = 0;
         captureConflict = false;
         captureUnsupported = false;
+        captureInvalidKey = false;
         return super.mouseClicked(click, doubled);
     }
 
@@ -160,6 +165,7 @@ public class ModConfigScreen extends Screen {
                 listeningFor = 0;
                 captureConflict = false;
                 captureUnsupported = false;
+                captureInvalidKey = false;
                 rebuildWidgets();
                 return true;
             }
@@ -167,10 +173,19 @@ public class ModConfigScreen extends Screen {
             // 仅支持 Ctrl/Alt/Shift，Super 组合提示并保持监听
             if ((input.modifiers() & InputConstants.MOD_SUPER) != 0) {
                 captureUnsupported = true;
+                captureInvalidKey = false;
+                rebuildWidgets();
+                return true;
+            }
+            // GLFW_KEY_UNKNOWN 等超出合法范围的键码无法通过 key sym 轮询，拒绝绑定
+            if (!ModConfig.isValidKeyCode(code)) {
+                captureInvalidKey = true;
+                captureUnsupported = false;
                 rebuildWidgets();
                 return true;
             }
             captureUnsupported = false;
+            captureInvalidKey = false;
             int mods = modsOf(input.modifiers());
             // 与另一功能完全相同的「键 + 修饰键」组合不可用：忽略输入并保持监听
             boolean conflicts = listeningFor == CAPTURE_TOGGLE
@@ -189,6 +204,7 @@ public class ModConfigScreen extends Screen {
             listeningFor = 0;
             captureConflict = false;
             captureUnsupported = false;
+            captureInvalidKey = false;
             rebuildWidgets();
             return true;
         }
