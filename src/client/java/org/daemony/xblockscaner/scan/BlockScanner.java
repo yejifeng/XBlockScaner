@@ -209,6 +209,7 @@ public class BlockScanner {
         sorted.sort(Comparator.comparingDouble(p -> p.getSquaredDistance(center)));
         antiXrayBlocks.clear();
         antiXrayBlocks.addAll(sorted.subList(0, MAX_SAVED_BLOCKS));
+        blocksDirty = true;
     }
 
     private static boolean inChunkRange(BlockPos pos, int minCX, int maxCX, int minCZ, int maxCZ) {
