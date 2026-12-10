@@ -22,7 +22,9 @@ public class ModConfig {
     public static final int MOD_ALT = 2;
     public static final int MOD_SHIFT = 4;
 
-    private static final int CONFIG_VERSION = 2;
+    private static final int CONFIG_VERSION = 3;
+    /** SDL 键盘状态按 scancode 索引，合法范围 [0, 512) */
+    private static final int SDL_SCANCODE_COUNT = 512;
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path CONFIG_PATH = FabricLoader.getInstance()
             .getConfigDir().resolve("xblockscaner.json");
@@ -89,14 +91,21 @@ public class ModConfig {
             String json = Files.readString(CONFIG_PATH, StandardCharsets.UTF_8);
             ConfigData loaded = GSON.fromJson(json, ConfigData.class);
             if (loaded != null) data = loaded;
-            // 旧版（无版本号）清除键固定为 Ctrl+键：迁移时补回 Ctrl 修饰
+            // 26.3 起键码为 SDL scancode，旧版 GLFW 键码会指向错误按键：旧配置统一重置为默认绑定
             if (data.configVersion < CONFIG_VERSION) {
+                data.toggleKeyCode = InputConstants.KEY_X;
+                data.toggleKeyMods = 0;
+                data.clearKeyCode = InputConstants.KEY_X;
                 data.clearKeyMods = MOD_CTRL;
                 data.configVersion = CONFIG_VERSION;
             }
-            // 旧配置文件缺失字段（Gson 反序列化不执行字段初始化，缺失值为 0）→ 回退默认值
-            if (data.toggleKeyCode <= 0) data.toggleKeyCode = InputConstants.KEY_X;
-            if (data.clearKeyCode <= 0) data.clearKeyCode = InputConstants.KEY_X;
+            // 缺失或非法键码（≤0 或超出 SDL scancode 范围）→ 回退默认值
+            if (data.toggleKeyCode <= 0 || data.toggleKeyCode >= SDL_SCANCODE_COUNT) {
+                data.toggleKeyCode = InputConstants.KEY_X;
+            }
+            if (data.clearKeyCode <= 0 || data.clearKeyCode >= SDL_SCANCODE_COUNT) {
+                data.clearKeyCode = InputConstants.KEY_X;
+            }
             if (data.hudHeightPercent <= 0) data.hudHeightPercent = 25;
             // 两功能绑定完全相同（手改/旧配置）时翻转计数刷新键的 Ctrl 位，保证其可达
             if (data.toggleKeyCode == data.clearKeyCode

@@ -23,12 +23,12 @@ JAVA_HOME=/Applications/RustRover.app/Contents/jbr/Contents/Home ./gradlew runCl
 - 配置：单页 Mod Menu 配置界面（`ModConfigScreen`，入口 `ModMenuIntegration`），含扫描总开关、扫描半径、HUD 显示高度（滑块）、开关键与计数刷新键（按键捕获）；持久化到 `config/xblockscaner.json`（`ModConfig`）。
 - 功能：扫描区块内反矿透真远古残骸（`ANCIENT_DEBRIS`）并跟踪残骸掉落物实体，穿墙高亮显示 + HUD 计数。
 - 代码裁剪自父项目 `philosothyFarm` 的 `BlockScanner` / `BlockRenderPipeline`；**父项目后续改动不会自动同步**，若扫描/判定逻辑在父项目有修复，需手动合入。
-- 入口 `XBlockScanerClient`：开关键（默认 X，无修饰）开关扫描、计数刷新键（默认 Ctrl+X）清空结果并重扫；绑定支持任意 Ctrl/Alt/Shift 组合，运行时对修饰键精确匹配（无修饰绑定不会被带修饰按下触发，故默认 Alt+X 无效果）。`ClientTickEvents.END_CLIENT_TICK` 驱动扫描；按键为 `ModConfig.toggleKeyCode()` / `clearKeyCode()` 的 `InputConstants.isKeyDown` 原始轮询（SDL 后端，带按下边沿检测），`client.gui.screen() != null` 时只消费边沿不触发功能；不再注册 KeyBinding。HUD 恒显（扫描启用时），无显隐开关。
+- 入口 `XBlockScanerClient`：开关键（默认 X，无修饰）开关扫描、计数刷新键（默认 Ctrl+X）清空结果并重扫；绑定支持任意 Ctrl/Alt/Shift 组合，运行时对修饰键精确匹配（无修饰绑定不会被带修饰按下触发，故默认 Alt+X 无效果）。`ClientTickEvents.END_CLIENT_TICK` 驱动扫描；按键为 `ModConfig.toggleKeyCode()` / `clearKeyCode()` 的 `InputConstants.isKeyDown` 原始轮询（SDL 后端，键码为 scancode，带按下边沿检测），`client.gui.screen() != null` 时只消费边沿不触发功能；不再注册 KeyBinding。HUD 恒显（扫描启用时），无显隐开关。
 - 渲染：`BlockRenderPipeline` 监听 `LevelRenderEvents.BEFORE_GIZMOS`，用 `Gizmos.cuboid(...).setAlwaysOnTop()` 绘制蓝框（真残骸）与绿框（残骸掉落物）；无自定义 GPU 管线、无 Mixin、无需手动释放资源。
 - 真残骸判定 `BlockScanner.isRealDebris()`：任一相邻方块为熔岩 → 真；否则从 6 个方向分别 BFS，BFS 途中触达熔岩也判真，单次 BFS 空气数 ≥23 → 真；触碰 ≥2 种堡垒方块（下界砖/磨制黑石砖/荧石/骨块）→ 假。
 - 扫描结果**不持久化**：每次进入世界/切换维度（`world != lastWorld`）清空集合并从头重扫；无残骸坐标存档文件。
-- 数据文件：仅 `config/xblockscaner.json`（ModConfig：`blockScanner` / `scanRadiusChunks` / `hudHeightPercent` / `toggleKeyCode` / `toggleKeyMods` / `clearKeyCode` / `clearKeyMods` / `configVersion`；修饰键位掩码 Ctrl=1 / Alt=2 / Shift=4；HUD 高度钳制 5~95，默认 25；渲染时另按快捷栏高度钳制 y，保证文字位于底部快捷栏上方）。
-- 旧配置文件缺少按键字段时，Gson 反序列化不执行字段初始化（值为 0），`ModConfig.load()` 会回退为默认 X；无 `configVersion`（<2）的旧配置按旧语义为计数刷新键（原清除键）补回 Ctrl 修饰。
+- 数据文件：仅 `config/xblockscaner.json`（ModConfig：`blockScanner` / `scanRadiusChunks` / `hudHeightPercent` / `toggleKeyCode` / `toggleKeyMods` / `clearKeyCode` / `clearKeyMods` / `configVersion`；按键码为 SDL scancode（26.3 起，当前 configVersion=3）；修饰键位掩码 Ctrl=1 / Alt=2 / Shift=4；HUD 高度钳制 5~95，默认 25；渲染时另按快捷栏高度钳制 y，保证文字位于底部快捷栏上方）。
+- 旧配置文件缺失或非法键码（≤0 或 ≥512）时，`ModConfig.load()` 回退为默认 X；26.3 起键码为 SDL scancode，`configVersion < 3` 的旧配置（含 1.x 的 GLFW 键码）统一重置为默认绑定（X / Ctrl+X）。
 
 ## 关键约定
 

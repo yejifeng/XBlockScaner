@@ -41,6 +41,7 @@ public class BlockScanner {
     private int lastCenterChunkX = Integer.MAX_VALUE;
     private int lastCenterChunkZ = Integer.MAX_VALUE;
     private long lastScanTime;
+    private long lastPruneTime;
     private Level lastWorld;
 
     // 分帧扫描
@@ -98,7 +99,7 @@ public class BlockScanner {
         if (!enabled) return 0;
         int count = 0;
         for (BlockPos pos : antiXrayBlocks)
-            if (pos.distToLowCornerSqr(x, y, z) <= maxDistSq) count++;
+            if (pos.distToCenterSqr(x, y, z) <= maxDistSq) count++;
         return count;
     }
 
@@ -205,8 +206,11 @@ public class BlockScanner {
             blocksDirty = true;
             scanInProgress = false;
         }
-        // 持续移动时扫描轮可能永不完成，超限淘汰在此兜底（仅超限 tick 排序）
-        if (antiXrayBlocks.size() > MAX_SAVED_BLOCKS) pruneIfOversized(playerPos);
+        // 持续移动时扫描轮可能永不完成，超限淘汰限频兜底，避免每 tick 全量排序
+        if (antiXrayBlocks.size() > MAX_SAVED_BLOCKS && now - lastPruneTime >= 1000) {
+            lastPruneTime = now;
+            pruneIfOversized(playerPos);
+        }
     }
 
     /** 超出上限时按距玩家距离淘汰最远条目，防止会话内无限增长 */

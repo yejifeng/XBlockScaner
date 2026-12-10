@@ -4,9 +4,12 @@
   "version": "${version}",
   "name": "XBlockScaner",
   "description": "下界残骸方块与掉落物扫描，穿墙高亮显示。",
-  "authors": [],
+  "authors": [
+    "Daemony"
+  ],
   "contact": {},
   "license": "All-Rights-Reserved",
+  "icon": "assets/xblockscaner/icon.png",
   "environment": "client",
   "entrypoints": {
     "client": [
