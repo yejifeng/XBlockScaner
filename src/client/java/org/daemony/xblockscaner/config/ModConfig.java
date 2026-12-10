@@ -50,6 +50,11 @@ public class ModConfig {
         save();
     }
 
+    /** 滑块拖动期间只更新内存，界面关闭时统一落盘 */
+    static void setHudHeightPercentNoSave(int v) {
+        data.hudHeightPercent = Math.max(5, Math.min(95, v));
+    }
+
     public static int toggleKeyCode() { return data.toggleKeyCode; }
     public static int toggleKeyMods() { return data.toggleKeyMods; }
     public static void setToggleBinding(int keyCode, int mods) {

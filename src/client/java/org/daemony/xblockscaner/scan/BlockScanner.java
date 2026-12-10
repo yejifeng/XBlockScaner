@@ -2,10 +2,13 @@ package org.daemony.xblockscaner.scan;
 
 import java.io.Reader;
 import java.io.Writer;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -36,6 +39,9 @@ public class BlockScanner {
     private static final long SCAN_COOLDOWN_MS = 2000;
     private static final Path SAVE_FILE = FabricLoader.getInstance()
             .getGameDir().resolve("xblockscaner_scanner.json");
+    private static final Path SAVE_TMP = SAVE_FILE.resolveSibling("xblockscaner_scanner.json.tmp");
+    /** 存档条目上限，超出时按距玩家距离淘汰最远条目，防止无限增长 */
+    private static final int MAX_SAVED_BLOCKS = 20000;
     private static final Gson GSON = new Gson();
 
     private volatile boolean enabled = false;
@@ -91,10 +97,19 @@ public class BlockScanner {
                 a.add(new int[]{pos.getX(), pos.getY(), pos.getZ()});
             SaveData data = new SaveData();
             data.antiXrayBlocks = a;
-            try (Writer w = Files.newBufferedWriter(SAVE_FILE)) {
+            try (Writer w = Files.newBufferedWriter(SAVE_TMP)) {
                 GSON.toJson(data, w);
             }
-        } catch (Exception ignored) {}
+            // 原子替换，避免中断写入产生截断 JSON
+            try {
+                Files.move(SAVE_TMP, SAVE_FILE,
+                        StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(SAVE_TMP, SAVE_FILE, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (Exception e) {
+            System.err.println("[XBlockScaner] 保存扫描结果失败: " + e.getMessage());
+        }
     }
 
     private void loadPositions() {
@@ -108,7 +123,9 @@ public class BlockScanner {
                 for (int[] arr : data.antiXrayBlocks)
                     antiXrayBlocks.add(new BlockPos(arr[0], arr[1], arr[2]));
             }
-        } catch (Exception ignored) {}
+        } catch (Exception e) {
+            System.err.println("[XBlockScaner] 读取扫描结果失败: " + e.getMessage());
+        }
     }
 
     // ==================== 查询 ====================
@@ -130,9 +147,9 @@ public class BlockScanner {
                 client.player.getX() + radius * 16 + 16,
                 world.getTopYInclusive(),
                 client.player.getZ() + radius * 16 + 16);
-        for (ItemEntity entity : world.getEntitiesByClass(ItemEntity.class, box, e -> true))
-            if (entity.getStack().isOf(Items.ANCIENT_DEBRIS))
-                result.add(entity.getBlockPos());
+        for (ItemEntity entity : world.getEntitiesByClass(ItemEntity.class, box,
+                e -> e.getStack().isOf(Items.ANCIENT_DEBRIS)))
+            result.add(entity.getBlockPos());
         return result;
     }
 
@@ -199,8 +216,18 @@ public class BlockScanner {
                 // 是残骸但是假货 → 清除
                 return !isRealDebris(world, pos);
             });
+            pruneIfOversized(playerPos);
             scanInProgress = false;
         }
+    }
+
+    /** 超出上限时按距玩家距离淘汰最远条目，防止存档无限增长 */
+    private void pruneIfOversized(BlockPos center) {
+        if (antiXrayBlocks.size() <= MAX_SAVED_BLOCKS) return;
+        List<BlockPos> sorted = new ArrayList<>(antiXrayBlocks);
+        sorted.sort(Comparator.comparingDouble(p -> p.getSquaredDistance(center)));
+        antiXrayBlocks.clear();
+        antiXrayBlocks.addAll(sorted.subList(0, MAX_SAVED_BLOCKS));
     }
 
     private static boolean inChunkRange(BlockPos pos, int minCX, int maxCX, int minCZ, int maxCZ) {
@@ -277,6 +304,7 @@ public class BlockScanner {
 
     /** 检查方块是否为空气，且所在 chunk 已加载且数据已就绪 */
     private static boolean isAirInLoadedChunk(World world, BlockPos pos) {
+        if (pos.getY() < world.getBottomY() || pos.getY() > world.getTopYInclusive()) return false;
         int cx = pos.getX() >> 4, cz = pos.getZ() >> 4;
         if (!world.isChunkLoaded(cx, cz)) return false;
         WorldChunk chunk = world.getChunk(cx, cz);

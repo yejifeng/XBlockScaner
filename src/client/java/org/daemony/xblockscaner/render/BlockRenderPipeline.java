@@ -87,38 +87,41 @@ public class BlockRenderPipeline {
         Vec3d camera = context.worldState().cameraRenderState.pos;
 
         matrices.push();
-        matrices.translate(-camera.x, -camera.y, -camera.z);
+        try {
+            matrices.translate(-camera.x, -camera.y, -camera.z);
 
-        if (buffer == null) {
-            buffer = new BufferBuilder(allocator,
-                    FILLED_THROUGH_WALLS.getVertexFormatMode(),
-                    FILLED_THROUGH_WALLS.getVertexFormat());
+            if (buffer == null) {
+                buffer = new BufferBuilder(allocator,
+                        FILLED_THROUGH_WALLS.getVertexFormatMode(),
+                        FILLED_THROUGH_WALLS.getVertexFormat());
+            }
+
+            Matrix4fc positionMatrix = matrices.peek().getPositionMatrix();
+            boolean drew = false;
+
+            // ── 反矿透真残骸 → 蓝色填充框 ──
+            List<BlockPos> antiXray = BlockScanner.getInstance().getAntiXrayBlocks();
+            for (BlockPos ap : antiXray) {
+                renderFilledBox(positionMatrix, buffer,
+                        ap.getX(), ap.getY(), ap.getZ(), ap.getX()+1, ap.getY()+1, ap.getZ()+1,
+                        0.3f, 0.5f, 1f, 0.7f);
+                drew = true;
+            }
+
+            // ── 残骸掉落物 → 绿色填充框 ──
+            List<BlockPos> debrisItems =
+                    BlockScanner.getInstance().getDebrisItems(MinecraftClient.getInstance());
+            for (BlockPos ip : debrisItems) {
+                renderFilledBox(positionMatrix, buffer,
+                        ip.getX(), ip.getY(), ip.getZ(), ip.getX()+1, ip.getY()+1, ip.getZ()+1,
+                        0.2f, 1f, 0.3f, 0.7f);
+                drew = true;
+            }
+
+            return drew;
+        } finally {
+            matrices.pop();
         }
-
-        Matrix4fc positionMatrix = matrices.peek().getPositionMatrix();
-        boolean drew = false;
-
-        // ── 反矿透真残骸 → 蓝色填充框 ──
-        List<BlockPos> antiXray = BlockScanner.getInstance().getAntiXrayBlocks();
-        for (BlockPos ap : antiXray) {
-            renderFilledBox(positionMatrix, buffer,
-                    ap.getX(), ap.getY(), ap.getZ(), ap.getX()+1, ap.getY()+1, ap.getZ()+1,
-                    0.3f, 0.5f, 1f, 0.7f);
-            drew = true;
-        }
-
-        // ── 残骸掉落物 → 绿色填充框 ──
-        List<BlockPos> debrisItems =
-                BlockScanner.getInstance().getDebrisItems(MinecraftClient.getInstance());
-        for (BlockPos ip : debrisItems) {
-            renderFilledBox(positionMatrix, buffer,
-                    ip.getX(), ip.getY(), ip.getZ(), ip.getX()+1, ip.getY()+1, ip.getZ()+1,
-                    0.2f, 1f, 0.3f, 0.7f);
-            drew = true;
-        }
-
-        matrices.pop();
-        return drew;
     }
 
     private void renderFilledBox(Matrix4fc positionMatrix, BufferBuilder buffer,
@@ -153,43 +156,46 @@ public class BlockRenderPipeline {
 
     private void drawFilledThroughWalls(RenderPipeline pipeline) {
         BuiltBuffer builtBuffer = buffer.end();
-        BuiltBuffer.DrawParameters drawParameters = builtBuffer.getDrawParameters();
-        VertexFormat format = drawParameters.format();
+        try {
+            BuiltBuffer.DrawParameters drawParameters = builtBuffer.getDrawParameters();
+            VertexFormat format = drawParameters.format();
 
-        GpuBuffer vertices = upload(drawParameters, format, builtBuffer);
+            GpuBuffer vertices = upload(drawParameters, format, builtBuffer);
 
-        MinecraftClient client = MinecraftClient.getInstance();
-        GpuBuffer indices;
-        VertexFormat.IndexType indexType;
+            MinecraftClient client = MinecraftClient.getInstance();
+            GpuBuffer indices;
+            VertexFormat.IndexType indexType;
 
-        builtBuffer.sortQuads(allocator,
-                RenderSystem.getProjectionType().getVertexSorter());
-        indices = pipeline.getVertexFormat()
-                .uploadImmediateIndexBuffer(builtBuffer.getSortedBuffer());
-        indexType = drawParameters.indexType();
+            builtBuffer.sortQuads(allocator,
+                    RenderSystem.getProjectionType().getVertexSorter());
+            indices = pipeline.getVertexFormat()
+                    .uploadImmediateIndexBuffer(builtBuffer.getSortedBuffer());
+            indexType = drawParameters.indexType();
 
-        GpuBufferSlice dynamicTransforms = RenderSystem.getDynamicUniforms()
-                .write(RenderSystem.getModelViewMatrix(),
-                        COLOR_MODULATOR, MODEL_OFFSET, TEXTURE_MATRIX);
-        try (RenderPass renderPass = RenderSystem.getDevice()
-                .createCommandEncoder()
-                .createRenderPass(
-                        () -> MOD_ID + " scanner render pass",
-                        client.getFramebuffer().getColorAttachmentView(),
-                        java.util.OptionalInt.empty(),
-                        client.getFramebuffer().getDepthAttachmentView(),
-                        java.util.OptionalDouble.empty())) {
-            renderPass.setPipeline(pipeline);
-            RenderSystem.bindDefaultUniforms(renderPass);
-            renderPass.setUniform("DynamicTransforms", dynamicTransforms);
-            renderPass.setVertexBuffer(0, vertices);
-            renderPass.setIndexBuffer(indices, indexType);
-            renderPass.drawIndexed(0, 0, drawParameters.indexCount(), 1);
+            GpuBufferSlice dynamicTransforms = RenderSystem.getDynamicUniforms()
+                    .write(RenderSystem.getModelViewMatrix(),
+                            COLOR_MODULATOR, MODEL_OFFSET, TEXTURE_MATRIX);
+            try (RenderPass renderPass = RenderSystem.getDevice()
+                    .createCommandEncoder()
+                    .createRenderPass(
+                            () -> MOD_ID + " scanner render pass",
+                            client.getFramebuffer().getColorAttachmentView(),
+                            java.util.OptionalInt.empty(),
+                            client.getFramebuffer().getDepthAttachmentView(),
+                            java.util.OptionalDouble.empty())) {
+                renderPass.setPipeline(pipeline);
+                RenderSystem.bindDefaultUniforms(renderPass);
+                renderPass.setUniform("DynamicTransforms", dynamicTransforms);
+                renderPass.setVertexBuffer(0, vertices);
+                renderPass.setIndexBuffer(indices, indexType);
+                renderPass.drawIndexed(0, 0, drawParameters.indexCount(), 1);
+            }
+
+            vertexBuffer.rotate();
+            buffer = null;
+        } finally {
+            builtBuffer.close();
         }
-
-        builtBuffer.close();
-        vertexBuffer.rotate();
-        buffer = null;
     }
 
     private GpuBuffer upload(BuiltBuffer.DrawParameters drawParameters,
