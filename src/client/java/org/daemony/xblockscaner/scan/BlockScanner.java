@@ -67,6 +67,7 @@ public class BlockScanner {
                 client.player.sendMessage(Text.literal("§6[XBlockScaner] §aON"), true);
         } else {
             antiXrayBlocks.clear();
+            blocksSnapshot = Collections.emptyList();
             blocksDirty = true;
             scanInProgress = false;
             if (client.player != null)
@@ -128,9 +129,10 @@ public class BlockScanner {
 
     // ==================== 扫描 ====================
 
-    /** 与开关状态无关：断开世界时释放 ClientWorld 引用，防止内存泄漏 */
+    /** 非激活状态（断连/关闭扫描/总开关关闭）下释放 ClientWorld 引用，防止内存泄漏 */
     public void releaseWorld() {
-        if (MinecraftClient.getInstance().world == null) lastWorld = null;
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.world == null || !enabled || !ModConfig.blockScanner()) lastWorld = null;
     }
 
     public void scanIfNeeded(MinecraftClient client) {
