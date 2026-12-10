@@ -49,6 +49,8 @@ public class BlockScanner {
     private int scanCursorX, scanCursorZ;
     private boolean scanInProgress;
 
+    private static final Direction[] DIRECTIONS = Direction.values();
+
     private BlockScanner() {}
 
     public static BlockScanner getInstance() { return INSTANCE; }
@@ -126,13 +128,18 @@ public class BlockScanner {
 
     // ==================== 扫描 ====================
 
+    /** 与开关状态无关：断开世界时释放 ClientWorld 引用，防止内存泄漏 */
+    public void releaseWorld() {
+        if (MinecraftClient.getInstance().world == null) lastWorld = null;
+    }
+
     public void scanIfNeeded(MinecraftClient client) {
-        if (!enabled) return;
         World world = client.world;
         if (world == null) {
             lastWorld = null;
             return;
         }
+        if (!enabled) return;
         if (client.player == null) return;
 
         // 切换世界/维度：清空结果并从头重扫，避免跨维度坐标串扰
@@ -252,10 +259,10 @@ public class BlockScanner {
 
     /** 判断残骸是否为真（非反矿透假货） */
     private boolean isRealDebris(World world, BlockPos pos) {
-        for (Direction dir : Direction.values())
+        for (Direction dir : DIRECTIONS)
             if (world.getBlockState(pos.offset(dir)).isOf(Blocks.LAVA)) return true;
 
-        for (Direction startDir : Direction.values()) {
+        for (Direction startDir : DIRECTIONS) {
             BlockPos start = pos.offset(startDir);
             if (!isAirInLoadedChunk(world, start)) continue;
             Set<BlockPos> visited = new HashSet<>();
@@ -269,7 +276,7 @@ public class BlockScanner {
                 BlockPos cur = queue.poll();
                 airCount++;
                 if (airCount >= 23) return true;
-                for (Direction dir : Direction.values()) {
+                for (Direction dir : DIRECTIONS) {
                     BlockPos nb = cur.offset(dir);
                     if (!visited.add(nb)) continue;
                     var bs = world.getBlockState(nb);

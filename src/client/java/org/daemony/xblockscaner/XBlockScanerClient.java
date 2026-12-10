@@ -25,6 +25,9 @@ public class XBlockScanerClient implements ClientModInitializer {
         HudElementRegistry.addLast(Identifier.of("xblockscaner", "scan_hud"), ScanHud::render);
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            // 与开关状态无关：断开世界时释放世界引用
+            BlockScanner.getInstance().releaseWorld();
+
             long handle = client.getWindow().getHandle();
             boolean toggleDown = GLFW.glfwGetKey(handle, ModConfig.toggleKeyCode()) == GLFW.GLFW_PRESS;
             boolean clearDown = GLFW.glfwGetKey(handle, ModConfig.clearKeyCode()) == GLFW.GLFW_PRESS;
