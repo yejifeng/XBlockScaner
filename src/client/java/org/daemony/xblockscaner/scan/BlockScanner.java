@@ -46,6 +46,12 @@ public class BlockScanner {
 
     private volatile boolean enabled = false;
     private final Set<BlockPos> antiXrayBlocks = new HashSet<>();
+    // 快照缓存：变异点置脏，查询时按需重建，避免每帧全量复制
+    private List<BlockPos> blocksSnapshot = Collections.emptyList();
+    private boolean blocksDirty = true;
+    // 掉落物查询 100ms 缓存，HUD 与渲染共用
+    private List<BlockPos> debrisCache = Collections.emptyList();
+    private long debrisCacheTime;
     private int lastCenterChunkX = Integer.MAX_VALUE;
     private int lastCenterChunkZ = Integer.MAX_VALUE;
     private long lastScanTime;
@@ -73,6 +79,7 @@ public class BlockScanner {
         } else {
             savePositions();
             antiXrayBlocks.clear();
+            blocksDirty = true;
             if (client.player != null)
                 client.player.sendMessage(Text.literal("§6[XBlockScaner] §cOFF"), true);
         }
@@ -80,6 +87,7 @@ public class BlockScanner {
 
     public void clearAll(MinecraftClient client) {
         antiXrayBlocks.clear();
+        blocksDirty = true;
         savePositions();
         lastCenterChunkX = Integer.MAX_VALUE;
         lastCenterChunkZ = Integer.MAX_VALUE;
@@ -126,16 +134,28 @@ public class BlockScanner {
         } catch (Exception e) {
             System.err.println("[XBlockScaner] 读取扫描结果失败: " + e.getMessage());
         }
+        blocksDirty = true;
     }
 
     // ==================== 查询 ====================
 
     public List<BlockPos> getAntiXrayBlocks() {
-        return enabled ? new ArrayList<>(antiXrayBlocks) : Collections.emptyList();
+        if (!enabled) return Collections.emptyList();
+        if (blocksDirty) {
+            blocksSnapshot = new ArrayList<>(antiXrayBlocks);
+            blocksDirty = false;
+        }
+        return blocksSnapshot;
+    }
+
+    public int getAntiXrayCount() {
+        return enabled ? antiXrayBlocks.size() : 0;
     }
 
     public List<BlockPos> getDebrisItems(MinecraftClient client) {
         if (!enabled) return Collections.emptyList();
+        long now = System.currentTimeMillis();
+        if (now - debrisCacheTime < 100) return debrisCache;
         List<BlockPos> result = new ArrayList<>();
         World world = client.world;
         if (world == null || client.player == null) return result;
@@ -150,6 +170,8 @@ public class BlockScanner {
         for (ItemEntity entity : world.getEntitiesByClass(ItemEntity.class, box,
                 e -> e.getStack().isOf(Items.ANCIENT_DEBRIS)))
             result.add(entity.getBlockPos());
+        debrisCache = result;
+        debrisCacheTime = now;
         return result;
     }
 
@@ -217,6 +239,7 @@ public class BlockScanner {
                 return !isRealDebris(world, pos);
             });
             pruneIfOversized(playerPos);
+            blocksDirty = true;
             scanInProgress = false;
         }
     }
@@ -253,8 +276,10 @@ public class BlockScanner {
                         int wx = chunkX * 16 + lx;
                         int wz = chunkZ * 16 + lz;
                         mutable.set(wx, wy, wz);
-                        if (isRealDebris(world, mutable))
+                        if (isRealDebris(world, mutable)) {
                             out.add(new BlockPos(wx, wy, wz));
+                            blocksDirty = true;
+                        }
                     }
                 }
             }

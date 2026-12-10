@@ -35,6 +35,7 @@ JAVA_HOME=/Applications/RustRover.app/Contents/jbr/Contents/Home ./gradlew runCl
 - 扫描参数：半径来自 `ModConfig.scanRadiusChunks()`（默认 9，钳制 1~16）、每 tick 处理 15 个区块槽位（未加载的区块跳过但仍计入配额）、2 秒冷却；一轮扫完后在本轮范围内用 `removeIf` 清理方块已消失/变假的记录。`toggle` 关闭时清空内存集合并保存，重新开启时从文件加载。
 - 总开关 `ModConfig.blockScanner()` 为 false 时：所有快捷键无效、停止扫描、隐藏 HUD 且不渲染高亮框；按键边沿状态仍在每 tick 采样消费，重新开启不会误解发。
 - 存档写入为临时文件 + 原子替换，读写异常打印到 stderr；内存集合上限 20000 条（`MAX_SAVED_BLOCKS`），每轮全量扫描结束后超出部分按距玩家距离由远及近淘汰。
-- 设置界面滑块拖动期间只更新内存（`setHudHeightPercentNoSave`），界面 `close()` 时统一保存。
+- 设置界面滑块拖动期间只更新内存（`setHudHeightPercentNoSave`），「完成」与 Esc 均走 `close()` 统一保存；点击任意控件会先结束按键监听（`mouseClicked` 重置 `listeningFor`）。
+- 查询缓存：`getAntiXrayBlocks()` 返回脏标记快照，任何修改 `antiXrayBlocks` 的位置都必须置 `blocksDirty = true`；HUD 计数用零拷贝的 `getAntiXrayCount()`；`getDebrisItems()` 有 100ms TTL 缓存，HUD 与渲染共用。
 - 本项目有意去掉了父项目的辉矿扫描、挖矿路径/拐点/目标渲染、`ModConfig` 主开关与 `toggleMushroomVisible` 死代码，不要重新引入。
 - 用户可见聊天消息使用 `§` 颜色码；代码注释保持中文、简短。

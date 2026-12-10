@@ -13,6 +13,7 @@ import org.daemony.xblockscaner.render.BlockRenderPipeline;
 public class GameRendererMixin {
     @Inject(method = "close", at = @At("RETURN"))
     private void onGameRendererClose(CallbackInfo ci) {
-        BlockRenderPipeline.getInstance().close();
+        BlockRenderPipeline pipeline = BlockRenderPipeline.getInstance();
+        if (pipeline != null) pipeline.close();
     }
 }

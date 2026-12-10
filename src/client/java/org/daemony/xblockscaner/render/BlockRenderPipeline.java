@@ -191,9 +191,10 @@ public class BlockRenderPipeline {
                 renderPass.drawIndexed(0, 0, drawParameters.indexCount(), 1);
             }
 
-            vertexBuffer.rotate();
             buffer = null;
         } finally {
+            // 成功或异常都推进环形缓冲，避免下一帧复用仍被 GPU 引用的切片
+            if (vertexBuffer != null) vertexBuffer.rotate();
             builtBuffer.close();
         }
     }

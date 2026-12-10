@@ -1,6 +1,7 @@
 package org.daemony.xblockscaner.config;
 
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
@@ -57,7 +58,7 @@ public class ModConfigScreen extends Screen {
 
         addDrawableChild(ButtonWidget.builder(
                 Text.literal("完成"),
-                btn -> client.setScreen(parent)
+                btn -> close()
         ).dimensions(cx - 50, y, 100, 20).build());
     }
 
@@ -129,6 +130,13 @@ public class ModConfigScreen extends Screen {
                     Text.literal("HUD显示高度: " + currentPercent() + "%"),
                     getX() + getWidth() / 2, getY() + (getHeight() - 8) / 2, 0xFFFFFFFF);
         }
+    }
+
+    @Override
+    public boolean mouseClicked(Click click, boolean doubled) {
+        // 点击任意控件（含捕获按钮本身）先结束按键监听；捕获按钮随后会重新进入监听
+        listeningFor = 0;
+        return super.mouseClicked(click, doubled);
     }
 
     @Override
