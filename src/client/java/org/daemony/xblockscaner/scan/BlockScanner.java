@@ -6,19 +6,17 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-
-import net.minecraft.block.Blocks;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.item.Items;
-import net.minecraft.text.Text;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.world.World;
-import net.minecraft.world.chunk.ChunkSection;
-import net.minecraft.world.chunk.WorldChunk;
-
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.phys.AABB;
 import org.daemony.xblockscaner.config.ModConfig;
 
 /**
@@ -43,7 +41,7 @@ public class BlockScanner {
     private int lastCenterChunkX = Integer.MAX_VALUE;
     private int lastCenterChunkZ = Integer.MAX_VALUE;
     private long lastScanTime;
-    private World lastWorld;
+    private Level lastWorld;
 
     // 分帧扫描
     private int scanCursorX, scanCursorZ;
@@ -57,32 +55,32 @@ public class BlockScanner {
 
     public boolean isEnabled() { return enabled; }
 
-    public void toggle(MinecraftClient client) {
+    public void toggle(Minecraft client) {
         enabled = !enabled;
         if (enabled) {
             lastCenterChunkX = Integer.MAX_VALUE;
             lastCenterChunkZ = Integer.MAX_VALUE;
             lastScanTime = 0;
             if (client.player != null)
-                client.player.sendMessage(Text.literal("§6[XBlockScaner] §aON"), true);
+                client.player.sendOverlayMessage(Component.literal("§6[XBlockScaner] §aON"));
         } else {
             antiXrayBlocks.clear();
             blocksSnapshot = Collections.emptyList();
             blocksDirty = true;
             scanInProgress = false;
             if (client.player != null)
-                client.player.sendMessage(Text.literal("§6[XBlockScaner] §cOFF"), true);
+                client.player.sendOverlayMessage(Component.literal("§6[XBlockScaner] §cOFF"));
         }
     }
 
-    public void clearAll(MinecraftClient client) {
+    public void clearAll(Minecraft client) {
         antiXrayBlocks.clear();
         blocksDirty = true;
         lastCenterChunkX = Integer.MAX_VALUE;
         lastCenterChunkZ = Integer.MAX_VALUE;
         lastScanTime = 0;
         if (client.player != null)
-            client.player.sendMessage(Text.literal("§6[XBlockScaner] §c已重新扫描"), true);
+            client.player.sendOverlayMessage(Component.literal("§6[XBlockScaner] §c已重新扫描"));
     }
 
     // ==================== 查询 ====================
@@ -100,28 +98,28 @@ public class BlockScanner {
         if (!enabled) return 0;
         int count = 0;
         for (BlockPos pos : antiXrayBlocks)
-            if (pos.getSquaredDistance(x, y, z) <= maxDistSq) count++;
+            if (pos.distToLowCornerSqr(x, y, z) <= maxDistSq) count++;
         return count;
     }
 
-    public List<BlockPos> getDebrisItems(MinecraftClient client) {
+    public List<BlockPos> getDebrisItems(Minecraft client) {
         if (!enabled) return Collections.emptyList();
         long now = System.currentTimeMillis();
         if (now - debrisCacheTime < 100) return debrisCache;
         List<BlockPos> result = new ArrayList<>();
-        World world = client.world;
+        Level world = client.level;
         if (world == null || client.player == null) return result;
         int radius = ModConfig.scanRadiusChunks();
-        Box box = new Box(
+        AABB box = new AABB(
                 client.player.getX() - radius * 16,
-                world.getBottomY(),
+                world.getMinY(),
                 client.player.getZ() - radius * 16,
                 client.player.getX() + radius * 16 + 16,
-                world.getTopYInclusive(),
+                world.getMaxY(),
                 client.player.getZ() + radius * 16 + 16);
-        for (ItemEntity entity : world.getEntitiesByClass(ItemEntity.class, box,
-                e -> e.getStack().isOf(Items.ANCIENT_DEBRIS)))
-            result.add(entity.getBlockPos());
+        for (ItemEntity entity : world.getEntitiesOfClass(ItemEntity.class, box,
+                e -> e.getItem().is(Items.ANCIENT_DEBRIS)))
+            result.add(entity.blockPosition());
         debrisCache = result;
         debrisCacheTime = now;
         return result;
@@ -131,12 +129,12 @@ public class BlockScanner {
 
     /** 非激活状态（断连/关闭扫描/总开关关闭）下释放 ClientWorld 引用，防止内存泄漏 */
     public void releaseWorld() {
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (client.world == null || !enabled || !ModConfig.blockScanner()) lastWorld = null;
+        Minecraft client = Minecraft.getInstance();
+        if (client.level == null || !enabled || !ModConfig.blockScanner()) lastWorld = null;
     }
 
-    public void scanIfNeeded(MinecraftClient client) {
-        World world = client.world;
+    public void scanIfNeeded(Minecraft client) {
+        Level world = client.level;
         if (world == null) {
             lastWorld = null;
             return;
@@ -155,7 +153,7 @@ public class BlockScanner {
             lastScanTime = 0;
         }
 
-        BlockPos playerPos = client.player.getBlockPos();
+        BlockPos playerPos = client.player.blockPosition();
         int chunkX = playerPos.getX() >> 4;
         int chunkZ = playerPos.getZ() >> 4;
         long now = System.currentTimeMillis();
@@ -180,7 +178,7 @@ public class BlockScanner {
         int scanned = 0;
         while (scanned < CHUNKS_PER_TICK && scanCursorX <= maxCX) {
             for (; scanCursorZ <= maxCZ && scanned < CHUNKS_PER_TICK; scanCursorZ++) {
-                if (world.isChunkLoaded(scanCursorX, scanCursorZ)) {
+                if (world.hasChunk(scanCursorX, scanCursorZ)) {
                     scanAntiXray(world, scanCursorX, scanCursorZ, antiXrayBlocks);
                 }
                 scanned++;
@@ -196,10 +194,10 @@ public class BlockScanner {
                 // 3×3 邻域未全部加载时无法可靠判定真伪，保守保留
                 for (int dx = -1; dx <= 1; dx++)
                     for (int dz = -1; dz <= 1; dz++)
-                        if (!world.isChunkLoaded(posCX + dx, posCZ + dz)) return false;
+                        if (!world.hasChunk(posCX + dx, posCZ + dz)) return false;
                 var bs = world.getBlockState(pos);
                 // 方块已不是残骸（被挖掉）→ 清除
-                if (!bs.isOf(Blocks.ANCIENT_DEBRIS)) return true;
+                if (!bs.is(Blocks.ANCIENT_DEBRIS)) return true;
                 // 是残骸但是假货 → 清除
                 return !isRealDebris(world, pos);
             });
@@ -215,7 +213,7 @@ public class BlockScanner {
     private void pruneIfOversized(BlockPos center) {
         if (antiXrayBlocks.size() <= MAX_SAVED_BLOCKS) return;
         List<BlockPos> sorted = new ArrayList<>(antiXrayBlocks);
-        sorted.sort(Comparator.comparingDouble(p -> p.getSquaredDistance(center)));
+        sorted.sort(Comparator.comparingDouble(p -> p.distSqr(center)));
         antiXrayBlocks.clear();
         antiXrayBlocks.addAll(sorted.subList(0, MAX_SAVED_BLOCKS));
         blocksDirty = true;
@@ -227,20 +225,20 @@ public class BlockScanner {
     }
 
     /** 反矿透扫描：找所有残骸 → BFS判断真残骸 */
-    private void scanAntiXray(World world, int chunkX, int chunkZ, Set<BlockPos> out) {
-        WorldChunk chunk = world.getChunk(chunkX, chunkZ);
-        ChunkSection[] sections = chunk.getSectionArray();
-        BlockPos.Mutable mutable = new BlockPos.Mutable();
+    private void scanAntiXray(Level world, int chunkX, int chunkZ, Set<BlockPos> out) {
+        LevelChunk chunk = world.getChunk(chunkX, chunkZ);
+        LevelChunkSection[] sections = chunk.getSections();
+        BlockPos.MutableBlockPos mutable = new BlockPos.MutableBlockPos();
         for (int si = 0; si < sections.length; si++) {
-            ChunkSection section = sections[si];
-            if (section == null || section.isEmpty()) continue;
-            if (!section.hasAny(s -> s.isOf(Blocks.ANCIENT_DEBRIS))) continue;
-            int baseY = chunk.sectionIndexToCoord(si) * 16;
+            LevelChunkSection section = sections[si];
+            if (section == null || section.hasOnlyAir()) continue;
+            if (!section.maybeHas(s -> s.is(Blocks.ANCIENT_DEBRIS))) continue;
+            int baseY = chunk.getSectionYFromSectionIndex(si) * 16;
             for (int ly = 0; ly < 16; ly++) {
                 int wy = baseY + ly;
                 for (int lz = 0; lz < 16; lz++) {
                     for (int lx = 0; lx < 16; lx++) {
-                        if (!section.getBlockState(lx, ly, lz).isOf(Blocks.ANCIENT_DEBRIS)) continue;
+                        if (!section.getBlockState(lx, ly, lz).is(Blocks.ANCIENT_DEBRIS)) continue;
                         int wx = chunkX * 16 + lx;
                         int wz = chunkZ * 16 + lz;
                         mutable.set(wx, wy, wz);
@@ -255,21 +253,21 @@ public class BlockScanner {
     }
 
     /** 堡垒结构方块 */
-    private static final Set<net.minecraft.block.Block> BASTION_BLOCKS = Set.of(
+    private static final Set<net.minecraft.world.level.block.Block> BASTION_BLOCKS = Set.of(
             Blocks.NETHER_BRICKS, Blocks.POLISHED_BLACKSTONE_BRICKS,
             Blocks.GLOWSTONE, Blocks.BONE_BLOCK);
 
     /** 判断残骸是否为真（非反矿透假货） */
-    private boolean isRealDebris(World world, BlockPos pos) {
+    private boolean isRealDebris(Level world, BlockPos pos) {
         for (Direction dir : DIRECTIONS)
-            if (world.getBlockState(pos.offset(dir)).isOf(Blocks.LAVA)) return true;
+            if (world.getBlockState(pos.relative(dir)).is(Blocks.LAVA)) return true;
 
         for (Direction startDir : DIRECTIONS) {
-            BlockPos start = pos.offset(startDir);
+            BlockPos start = pos.relative(startDir);
             if (!isAirInLoadedChunk(world, start)) continue;
             Set<BlockPos> visited = new HashSet<>();
             java.util.ArrayDeque<BlockPos> queue = new java.util.ArrayDeque<>();
-            Set<net.minecraft.block.Block> touchedBastion = new HashSet<>();
+            Set<net.minecraft.world.level.block.Block> touchedBastion = new HashSet<>();
             visited.add(pos);
             visited.add(start);
             queue.add(start);
@@ -279,10 +277,10 @@ public class BlockScanner {
                 airCount++;
                 if (airCount >= 23) return true;
                 for (Direction dir : DIRECTIONS) {
-                    BlockPos nb = cur.offset(dir);
+                    BlockPos nb = cur.relative(dir);
                     if (!visited.add(nb)) continue;
                     var bs = world.getBlockState(nb);
-                    if (bs.isOf(Blocks.LAVA)) return true;
+                    if (bs.is(Blocks.LAVA)) return true;
                     if (BASTION_BLOCKS.contains(bs.getBlock())) {
                         touchedBastion.add(bs.getBlock());
                         if (touchedBastion.size() >= 2) return false;
@@ -296,15 +294,15 @@ public class BlockScanner {
     }
 
     /** 检查方块是否为空气，且所在 chunk 已加载且数据已就绪 */
-    private static boolean isAirInLoadedChunk(World world, BlockPos pos) {
-        if (pos.getY() < world.getBottomY() || pos.getY() > world.getTopYInclusive()) return false;
+    private static boolean isAirInLoadedChunk(Level world, BlockPos pos) {
+        if (pos.getY() < world.getMinY() || pos.getY() > world.getMaxY()) return false;
         int cx = pos.getX() >> 4, cz = pos.getZ() >> 4;
-        if (!world.isChunkLoaded(cx, cz)) return false;
-        WorldChunk chunk = world.getChunk(cx, cz);
+        if (!world.hasChunk(cx, cz)) return false;
+        LevelChunk chunk = world.getChunk(cx, cz);
         int sy = chunk.getSectionIndex(pos.getY());
-        ChunkSection section = chunk.getSectionArray()[sy];
+        LevelChunkSection section = chunk.getSections()[sy];
         // chunk 数据未就绪（空 section）→ 不当空气
-        if (section == null || section.isEmpty()) return false;
+        if (section == null || section.hasOnlyAir()) return false;
         return world.getBlockState(pos).isAir();
     }
 }

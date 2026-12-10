@@ -1,11 +1,11 @@
 package org.daemony.xblockscaner;
 
+import com.mojang.blaze3d.platform.InputConstants;
+
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-import net.minecraft.util.Identifier;
-
-import org.lwjgl.glfw.GLFW;
+import net.minecraft.resources.Identifier;
 
 import org.daemony.xblockscaner.config.ModConfig;
 import org.daemony.xblockscaner.hud.ScanHud;
@@ -22,15 +22,14 @@ public class XBlockScanerClient implements ClientModInitializer {
         new BlockRenderPipeline().init();
 
         // 扫描计数 HUD
-        HudElementRegistry.addLast(Identifier.of("xblockscaner", "scan_hud"), ScanHud::render);
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("xblockscaner", "scan_hud"), ScanHud::extractRenderState);
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             // 与开关状态无关：断开世界时释放世界引用
             BlockScanner.getInstance().releaseWorld();
 
-            long handle = client.getWindow().getHandle();
-            boolean toggleDown = GLFW.glfwGetKey(handle, ModConfig.toggleKeyCode()) == GLFW.GLFW_PRESS;
-            boolean clearDown = GLFW.glfwGetKey(handle, ModConfig.clearKeyCode()) == GLFW.GLFW_PRESS;
+            boolean toggleDown = InputConstants.isKeyDown(ModConfig.toggleKeyCode());
+            boolean clearDown = InputConstants.isKeyDown(ModConfig.clearKeyCode());
             boolean togglePressed = toggleDown && !prevToggleDown;
             boolean clearPressed = clearDown && !prevClearDown;
             prevToggleDown = toggleDown;
@@ -40,13 +39,13 @@ public class XBlockScanerClient implements ClientModInitializer {
             if (!ModConfig.blockScanner()) return;
 
             // 屏幕打开时（如聊天输入）只消费边沿、不触发功能
-            if (client.currentScreen == null) {
-                boolean ctrl = GLFW.glfwGetKey(handle, GLFW.GLFW_KEY_LEFT_CONTROL) == GLFW.GLFW_PRESS
-                        || GLFW.glfwGetKey(handle, GLFW.GLFW_KEY_RIGHT_CONTROL) == GLFW.GLFW_PRESS;
-                boolean alt = GLFW.glfwGetKey(handle, GLFW.GLFW_KEY_LEFT_ALT) == GLFW.GLFW_PRESS
-                        || GLFW.glfwGetKey(handle, GLFW.GLFW_KEY_RIGHT_ALT) == GLFW.GLFW_PRESS;
-                boolean shift = GLFW.glfwGetKey(handle, GLFW.GLFW_KEY_LEFT_SHIFT) == GLFW.GLFW_PRESS
-                        || GLFW.glfwGetKey(handle, GLFW.GLFW_KEY_RIGHT_SHIFT) == GLFW.GLFW_PRESS;
+            if (client.gui.screen() == null) {
+                boolean ctrl = InputConstants.isKeyDown(InputConstants.KEY_LCONTROL)
+                        || InputConstants.isKeyDown(InputConstants.KEY_RCONTROL);
+                boolean alt = InputConstants.isKeyDown(InputConstants.KEY_LALT)
+                        || InputConstants.isKeyDown(InputConstants.KEY_RALT);
+                boolean shift = InputConstants.isKeyDown(InputConstants.KEY_LSHIFT)
+                        || InputConstants.isKeyDown(InputConstants.KEY_RSHIFT);
                 if (togglePressed && ModConfig.matchesMods(ModConfig.toggleKeyMods(), ctrl, alt, shift)) {
                     BlockScanner.getInstance().toggle(client);
                 } else if (clearPressed && ModConfig.matchesMods(ModConfig.clearKeyMods(), ctrl, alt, shift)) {

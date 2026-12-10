@@ -1,16 +1,14 @@
 package org.daemony.xblockscaner.config;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.SliderWidget;
-import net.minecraft.client.input.KeyInput;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.text.Text;
-
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractSliderButton;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
 
 /**
  * 游戏内配置界面：残骸扫描总开关、扫描半径、HUD 显示高度、开关键与计数刷新键（支持组合键）。
@@ -24,7 +22,7 @@ public class ModConfigScreen extends Screen {
     private boolean captureConflict;
 
     public ModConfigScreen(Screen parent) {
-        super(Text.literal("XBlockScaner 配置"));
+        super(Component.literal("XBlockScaner 配置"));
         this.parent = parent;
     }
 
@@ -42,25 +40,25 @@ public class ModConfigScreen extends Screen {
         y += 24;
         addKeyButton(cx, y, CAPTURE_CLEAR, "计数刷新键", ModConfig.clearKeyCode(), ModConfig.clearKeyMods());
         y += 32;
-        addDrawableChild(ButtonWidget.builder(Text.literal("§7[ - ]"), btn -> {
+        addRenderableWidget(Button.builder(Component.literal("§7[ - ]"), btn -> {
             if (ModConfig.hudHeightPercent() > 5) {
                 ModConfig.setHudHeightPercent(ModConfig.hudHeightPercent() - 1);
-                clearAndInit();
+                rebuildWidgets();
             }
-        }).dimensions(cx - 120, y, 40, 20).build());
-        addDrawableChild(new HudHeightSlider(cx - 80, y, 160, 20));
-        addDrawableChild(ButtonWidget.builder(Text.literal("§a[ + ]"), btn -> {
+        }).bounds(cx - 120, y, 40, 20).build());
+        addRenderableWidget(new HudHeightSlider(cx - 80, y, 160, 20));
+        addRenderableWidget(Button.builder(Component.literal("§a[ + ]"), btn -> {
             if (ModConfig.hudHeightPercent() < 95) {
                 ModConfig.setHudHeightPercent(ModConfig.hudHeightPercent() + 1);
-                clearAndInit();
+                rebuildWidgets();
             }
-        }).dimensions(cx + 80, y, 40, 20).build());
+        }).bounds(cx + 80, y, 40, 20).build());
         y += 24;
 
-        addDrawableChild(ButtonWidget.builder(
-                Text.literal("完成"),
-                btn -> close()
-        ).dimensions(cx - 50, y, 100, 20).build());
+        addRenderableWidget(Button.builder(
+                Component.literal("完成"),
+                btn -> onClose()
+        ).bounds(cx - 50, y, 100, 20).build());
     }
 
     private void addKeyButton(int cx, int y, int captureTarget, String label, int keyCode, int mods) {
@@ -72,16 +70,16 @@ public class ModConfigScreen extends Screen {
         } else {
             text = label + ": §b" + bindingName(keyCode, mods);
         }
-        addDrawableChild(ButtonWidget.builder(Text.literal(text), btn -> {
+        addRenderableWidget(Button.builder(Component.literal(text), btn -> {
             listeningFor = captureTarget;
             captureConflict = false;
-            clearAndInit();
-        }).dimensions(cx - 120, y, 240, 20).build());
+            rebuildWidgets();
+        }).bounds(cx - 120, y, 240, 20).build());
     }
 
     private static String keyName(int keyCode) {
-        InputUtil.Key key = InputUtil.Type.KEYSYM.createFromCode(keyCode);
-        return key == null ? "未知" : key.getLocalizedText().getString();
+        InputConstants.Key key = InputConstants.Type.KEYBOARD.getOrCreate(keyCode);
+        return key == null ? "未知" : key.getDisplayName().getString();
     }
 
     private static String bindingName(int keyCode, int mods) {
@@ -92,27 +90,27 @@ public class ModConfigScreen extends Screen {
         return sb.append(keyName(keyCode)).toString();
     }
 
-    /** GLFW 修饰键位 → ModConfig 修饰键位 */
+    /** 输入修饰键位 → ModConfig 修饰键位 */
     private static int modsOf(int glfwMods) {
         int mods = 0;
-        if ((glfwMods & GLFW.GLFW_MOD_CONTROL) != 0) mods |= ModConfig.MOD_CTRL;
-        if ((glfwMods & GLFW.GLFW_MOD_ALT) != 0) mods |= ModConfig.MOD_ALT;
-        if ((glfwMods & GLFW.GLFW_MOD_SHIFT) != 0) mods |= ModConfig.MOD_SHIFT;
+        if ((glfwMods & InputConstants.MOD_CONTROL) != 0) mods |= ModConfig.MOD_CTRL;
+        if ((glfwMods & InputConstants.MOD_ALT) != 0) mods |= ModConfig.MOD_ALT;
+        if ((glfwMods & InputConstants.MOD_SHIFT) != 0) mods |= ModConfig.MOD_SHIFT;
         return mods;
     }
 
     /** 纯修饰键按下时不计入绑定，等待主键 */
     private static boolean isModifierKey(int keyCode) {
-        return keyCode == GLFW.GLFW_KEY_LEFT_CONTROL || keyCode == GLFW.GLFW_KEY_RIGHT_CONTROL
-                || keyCode == GLFW.GLFW_KEY_LEFT_ALT || keyCode == GLFW.GLFW_KEY_RIGHT_ALT
-                || keyCode == GLFW.GLFW_KEY_LEFT_SHIFT || keyCode == GLFW.GLFW_KEY_RIGHT_SHIFT
-                || keyCode == GLFW.GLFW_KEY_LEFT_SUPER || keyCode == GLFW.GLFW_KEY_RIGHT_SUPER;
+        return keyCode == InputConstants.KEY_LCONTROL || keyCode == InputConstants.KEY_RCONTROL
+                || keyCode == InputConstants.KEY_LALT || keyCode == InputConstants.KEY_RALT
+                || keyCode == InputConstants.KEY_LSHIFT || keyCode == InputConstants.KEY_RSHIFT
+                || keyCode == InputConstants.KEY_LGUI || keyCode == InputConstants.KEY_RGUI;
     }
 
     /** HUD 显示高度滑块：5%~95%，名称与百分值常显 */
-    private static class HudHeightSlider extends SliderWidget {
+    private static class HudHeightSlider extends AbstractSliderButton {
         HudHeightSlider(int x, int y, int width, int height) {
-            super(x, y, width, height, Text.empty(), (ModConfig.hudHeightPercent() - 5) / 90.0);
+            super(x, y, width, height, Component.empty(), (ModConfig.hudHeightPercent() - 5) / 90.0);
         }
 
         private int currentPercent() {
@@ -122,7 +120,7 @@ public class ModConfigScreen extends Screen {
         @Override
         protected void updateMessage() {
             // SliderWidget 自带消息默认只在悬停/聚焦时绘制，这里改为自绘常显
-            setMessage(Text.empty());
+            setMessage(Component.empty());
         }
 
         @Override
@@ -131,16 +129,16 @@ public class ModConfigScreen extends Screen {
         }
 
         @Override
-        public void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
-            super.renderWidget(context, mouseX, mouseY, delta);
-            context.drawCenteredTextWithShadow(MinecraftClient.getInstance().textRenderer,
-                    Text.literal("HUD显示高度: " + currentPercent() + "%"),
+        public void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+            super.extractWidgetRenderState(context, mouseX, mouseY, delta);
+            context.centeredText(Minecraft.getInstance().font,
+                    Component.literal("HUD显示高度: " + currentPercent() + "%"),
                     getX() + getWidth() / 2, getY() + (getHeight() - 8) / 2, 0xFFFFFFFF);
         }
     }
 
     @Override
-    public boolean mouseClicked(Click click, boolean doubled) {
+    public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
         // 点击任意控件（含捕获按钮本身）先结束按键监听；捕获按钮随后会重新进入监听
         listeningFor = 0;
         captureConflict = false;
@@ -148,13 +146,13 @@ public class ModConfigScreen extends Screen {
     }
 
     @Override
-    public boolean keyPressed(KeyInput input) {
+    public boolean keyPressed(KeyEvent input) {
         if (listeningFor != 0) {
             int code = input.key();
-            if (code == GLFW.GLFW_KEY_ESCAPE) {
+            if (code == InputConstants.KEY_ESCAPE) {
                 listeningFor = 0;
                 captureConflict = false;
-                clearAndInit();
+                rebuildWidgets();
                 return true;
             }
             if (isModifierKey(code)) return true;
@@ -165,7 +163,7 @@ public class ModConfigScreen extends Screen {
                     : code == ModConfig.toggleKeyCode() && mods == ModConfig.toggleKeyMods();
             if (conflicts) {
                 captureConflict = true;
-                clearAndInit();
+                rebuildWidgets();
                 return true;
             }
             if (listeningFor == CAPTURE_TOGGLE) {
@@ -175,7 +173,7 @@ public class ModConfigScreen extends Screen {
             }
             listeningFor = 0;
             captureConflict = false;
-            clearAndInit();
+            rebuildWidgets();
             return true;
         }
         return super.keyPressed(input);
@@ -183,39 +181,39 @@ public class ModConfigScreen extends Screen {
 
     private void addToggle(int cx, int y, String label, boolean current,
                            java.util.function.Consumer<Boolean> setter) {
-        addDrawableChild(ButtonWidget.builder(
-                Text.literal((current ? "§a[✓] " : "§c[✗] ") + label),
+        addRenderableWidget(Button.builder(
+                Component.literal((current ? "§a[✓] " : "§c[✗] ") + label),
                 btn -> {
                     setter.accept(!current);
-                    clearAndInit();
+                    rebuildWidgets();
                 }
-        ).dimensions(cx - 120, y, 240, 20).build());
+        ).bounds(cx - 120, y, 240, 20).build());
     }
 
     private void addSpinner(int cx, int y, String name, int value,
                             java.util.function.Consumer<Integer> setter,
                             int min, int max, String unit) {
-        addDrawableChild(ButtonWidget.builder(Text.literal("§7[ - ]"),
-                btn -> { if (value > min) { setter.accept(value - 1); clearAndInit(); } }
-        ).dimensions(cx - 90, y, 40, 20).build());
-        addDrawableChild(ButtonWidget.builder(Text.literal(name + ": " + value + unit), btn -> {}
-        ).dimensions(cx - 50, y, 100, 20).build());
-        addDrawableChild(ButtonWidget.builder(Text.literal("§a[ + ]"),
-                btn -> { if (value < max) { setter.accept(value + 1); clearAndInit(); } }
-        ).dimensions(cx + 50, y, 40, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("§7[ - ]"),
+                btn -> { if (value > min) { setter.accept(value - 1); rebuildWidgets(); } }
+        ).bounds(cx - 90, y, 40, 20).build());
+        addRenderableWidget(Button.builder(Component.literal(name + ": " + value + unit), btn -> {}
+        ).bounds(cx - 50, y, 100, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("§a[ + ]"),
+                btn -> { if (value < max) { setter.accept(value + 1); rebuildWidgets(); } }
+        ).bounds(cx + 50, y, 40, 20).build());
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
         context.fill(0, 0, width, height, 0x80000000);
-        super.render(context, mouseX, mouseY, delta);
-        context.drawCenteredTextWithShadow(textRenderer, "XBlockScaner 配置",
+        super.extractRenderState(context, mouseX, mouseY, delta);
+        context.centeredText(font, Component.literal("XBlockScaner 配置"),
                 width / 2, 15, 0xFFFFFF);
     }
 
     @Override
-    public void close() {
+    public void onClose() {
         ModConfig.save();
-        client.setScreen(parent);
+        minecraft.gui.setScreen(parent);
     }
 }

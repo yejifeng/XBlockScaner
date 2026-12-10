@@ -3,7 +3,7 @@ package org.daemony.xblockscaner.config;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import net.fabricmc.loader.api.FabricLoader;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -95,8 +95,8 @@ public class ModConfig {
                 data.configVersion = CONFIG_VERSION;
             }
             // 旧配置文件缺失字段（Gson 反序列化不执行字段初始化，缺失值为 0）→ 回退默认值
-            if (data.toggleKeyCode <= 0) data.toggleKeyCode = GLFW.GLFW_KEY_X;
-            if (data.clearKeyCode <= 0) data.clearKeyCode = GLFW.GLFW_KEY_X;
+            if (data.toggleKeyCode <= 0) data.toggleKeyCode = InputConstants.KEY_X;
+            if (data.clearKeyCode <= 0) data.clearKeyCode = InputConstants.KEY_X;
             if (data.hudHeightPercent <= 0) data.hudHeightPercent = 25;
             // 两功能绑定完全相同（手改/旧配置）时翻转计数刷新键的 Ctrl 位，保证其可达
             if (data.toggleKeyCode == data.clearKeyCode
@@ -130,9 +130,9 @@ public class ModConfig {
         public boolean blockScanner = true;
         public int scanRadiusChunks = 9;
         public int hudHeightPercent = 25;
-        public int toggleKeyCode = GLFW.GLFW_KEY_X;
+        public int toggleKeyCode = InputConstants.KEY_X;
         public int toggleKeyMods = 0;
-        public int clearKeyCode = GLFW.GLFW_KEY_X;
+        public int clearKeyCode = InputConstants.KEY_X;
         public int clearKeyMods = MOD_CTRL;
         public int configVersion = CONFIG_VERSION;
     }
