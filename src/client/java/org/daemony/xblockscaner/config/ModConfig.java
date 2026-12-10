@@ -100,6 +100,11 @@ public class ModConfig {
             if (data.toggleKeyCode <= 0) data.toggleKeyCode = GLFW.GLFW_KEY_X;
             if (data.clearKeyCode <= 0) data.clearKeyCode = GLFW.GLFW_KEY_X;
             if (data.hudHeightPercent <= 0) data.hudHeightPercent = 25;
+            // 两功能绑定完全相同（手改/旧配置）时翻转计数刷新键的 Ctrl 位，保证其可达
+            if (data.toggleKeyCode == data.clearKeyCode
+                    && data.toggleKeyMods == data.clearKeyMods) {
+                data.clearKeyMods ^= MOD_CTRL;
+            }
         } catch (Exception e) {
             e.printStackTrace();
             data = new ConfigData();
