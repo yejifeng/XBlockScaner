@@ -23,7 +23,7 @@ JAVA_HOME=/Applications/RustRover.app/Contents/jbr/Contents/Home ./gradlew runCl
 - 配置：单页 Mod Menu 配置界面（`ModConfigScreen`，入口 `ModMenuIntegration`），含扫描总开关、扫描半径、HUD 显示高度（滑块）、开关键与计数刷新键（按键捕获）；持久化到 `config/xblockscaner.json`（`ModConfig`）。
 - 功能：扫描区块内反矿透真远古残骸（`ANCIENT_DEBRIS`）并跟踪残骸掉落物实体，穿墙高亮显示 + HUD 计数。
 - 代码裁剪自父项目 `philosothyFarm` 的 `BlockScanner` / `BlockRenderPipeline`；**父项目后续改动不会自动同步**，若扫描/判定逻辑在父项目有修复，需手动合入。
-- 入口 `XBlockScanerClient`：开关键（默认 X，无修饰）开关扫描、计数刷新键（默认 Ctrl+X）清空结果并重扫；绑定仅支持 Ctrl/Alt/Shift（捕获时忽略 Super 组合），运行时对修饰键精确匹配（无修饰绑定不会被带修饰按下触发，故默认 Alt+X 无效果）。`ClientTickEvents.END_CLIENT_TICK` 驱动扫描；按键为 `ModConfig.toggleKeyCode()` / `clearKeyCode()` 的 `InputConstants.isKeyDown` 原始轮询（SDL 后端，键码为 scancode，带按下边沿检测），`client.gui.screen() != null` 时同步按键边沿、暂停扫描且不触发功能；不再注册 KeyBinding。HUD 恒显（扫描启用时），无显隐开关。
+- 入口 `XBlockScanerClient`：开关键（默认 X，无修饰）开关扫描、计数刷新键（默认 Ctrl+X）清空结果并重扫；绑定仅支持 Ctrl/Alt/Shift（捕获时忽略 Super 组合并在按钮上提示），运行时对修饰键精确匹配（无修饰绑定不会被带修饰按下触发，故默认 Alt+X 无效果）。`ClientTickEvents.END_CLIENT_TICK` 驱动扫描；按键为 `ModConfig.toggleKeyCode()` / `clearKeyCode()` 的 `InputConstants.isKeyDown` 原始轮询（SDL 后端，键码为 scancode，带按下边沿检测），`client.gui.screen() != null` 时同步按键边沿、暂停扫描且不触发功能；不再注册 KeyBinding。HUD 恒显（扫描启用时），无显隐开关。
 - 渲染：`BlockRenderPipeline` 监听 `LevelRenderEvents.BEFORE_GIZMOS`，用 `Gizmos.cuboid(...).setAlwaysOnTop()` 绘制蓝框（真残骸）与绿框（残骸掉落物）；无自定义 GPU 管线、无 Mixin、无需手动释放资源。
 - 真残骸判定 `BlockScanner.isRealDebris()`：任一相邻方块为熔岩 → 真；否则从 6 个方向分别 BFS，BFS 途中触达熔岩也判真，单次 BFS 空气数 ≥23 → 真；触碰 ≥2 种堡垒方块（下界砖/磨制黑石砖/荧石/骨块）→ 假。客户端已加载区块的空 section 视为空气，仅未加载 chunk / null section 保守处理。
 - 扫描结果**不持久化**：每次进入世界/切换维度（`world != lastWorld`）清空集合并从头重扫；无残骸坐标存档文件。

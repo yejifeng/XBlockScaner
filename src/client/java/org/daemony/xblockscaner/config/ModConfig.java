@@ -25,6 +25,8 @@ public class ModConfig {
     public static final int MOD_SHIFT = 4;
 
     private static final int CONFIG_VERSION = 3;
+    /** 键码从 GLFW 迁移到 SDL scancode 的配置版本（独立于 CONFIG_VERSION，避免后续版本重复重置） */
+    private static final int KEYCODE_MIGRATION_VERSION = 3;
     /** SDL 键盘状态按 scancode 索引，合法范围 [0, 512) */
     private static final int SDL_SCANCODE_COUNT = 512;
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -100,15 +102,16 @@ public class ModConfig {
                 }
                 data = loaded;
             }
-            boolean migrated = data.configVersion < CONFIG_VERSION;
+            boolean keyMigrated = data.configVersion < KEYCODE_MIGRATION_VERSION;
             // 26.3 起键码为 SDL scancode，旧版 GLFW 键码会指向错误按键：旧配置统一重置为默认绑定
-            if (migrated) {
+            if (keyMigrated) {
                 data.toggleKeyCode = InputConstants.KEY_X;
                 data.toggleKeyMods = 0;
                 data.clearKeyCode = InputConstants.KEY_X;
                 data.clearKeyMods = MOD_CTRL;
-                data.configVersion = CONFIG_VERSION;
             }
+            boolean migrated = data.configVersion < CONFIG_VERSION;
+            if (migrated) data.configVersion = CONFIG_VERSION;
             // 缺失或非法键码（≤0 或超出 SDL scancode 范围）→ 回退默认值
             if (data.toggleKeyCode <= 0 || data.toggleKeyCode >= SDL_SCANCODE_COUNT) {
                 data.toggleKeyCode = InputConstants.KEY_X;
@@ -123,11 +126,13 @@ public class ModConfig {
                 data.clearKeyMods ^= MOD_CTRL;
             }
             if (migrated) {
-                // 迁移会重置自定义键位，先备份旧配置便于恢复
-                try {
-                    Files.copy(CONFIG_PATH, CONFIG_PATH.resolveSibling("xblockscaner.json.pre-v3.bak"),
-                            StandardCopyOption.REPLACE_EXISTING);
-                } catch (IOException ignored) {}
+                // 键码迁移会重置自定义键位，先备份旧配置便于恢复
+                if (keyMigrated) {
+                    try {
+                        Files.copy(CONFIG_PATH, CONFIG_PATH.resolveSibling("xblockscaner.json.pre-v3.bak"),
+                                StandardCopyOption.REPLACE_EXISTING);
+                    } catch (IOException ignored) {}
+                }
                 save();
             }
         } catch (Exception e) {

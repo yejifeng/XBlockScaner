@@ -20,6 +20,7 @@ public class ModConfigScreen extends Screen {
     private final Screen parent;
     private int listeningFor;
     private boolean captureConflict;
+    private boolean captureUnsupported;
 
     public ModConfigScreen(Screen parent) {
         super(Component.literal("XBlockScaner 配置"));
@@ -64,15 +65,20 @@ public class ModConfigScreen extends Screen {
     private void addKeyButton(int cx, int y, int captureTarget, String label, int keyCode, int mods) {
         String text;
         if (listeningFor == captureTarget) {
-            text = captureConflict
-                    ? "§c组合已被占用，请按其它组合（Esc 取消）"
-                    : "§e按下新按键组合...（Esc 取消）";
+            if (captureUnsupported) {
+                text = "§c仅支持 Ctrl/Alt/Shift（Esc 取消）";
+            } else if (captureConflict) {
+                text = "§c组合已被占用，请按其它组合（Esc 取消）";
+            } else {
+                text = "§e按下新按键组合...（Esc 取消）";
+            }
         } else {
             text = label + ": §b" + bindingName(keyCode, mods);
         }
         addRenderableWidget(Button.builder(Component.literal(text), btn -> {
             listeningFor = captureTarget;
             captureConflict = false;
+            captureUnsupported = false;
             rebuildWidgets();
         }).bounds(cx - 120, y, 240, 20).build());
     }
@@ -142,6 +148,7 @@ public class ModConfigScreen extends Screen {
         // 点击任意控件（含捕获按钮本身）先结束按键监听；捕获按钮随后会重新进入监听
         listeningFor = 0;
         captureConflict = false;
+        captureUnsupported = false;
         return super.mouseClicked(click, doubled);
     }
 
@@ -152,12 +159,18 @@ public class ModConfigScreen extends Screen {
             if (code == InputConstants.KEY_ESCAPE) {
                 listeningFor = 0;
                 captureConflict = false;
+                captureUnsupported = false;
                 rebuildWidgets();
                 return true;
             }
             if (isModifierKey(code)) return true;
-            // 仅支持 Ctrl/Alt/Shift，Super 组合忽略并保持监听
-            if ((input.modifiers() & InputConstants.MOD_SUPER) != 0) return true;
+            // 仅支持 Ctrl/Alt/Shift，Super 组合提示并保持监听
+            if ((input.modifiers() & InputConstants.MOD_SUPER) != 0) {
+                captureUnsupported = true;
+                rebuildWidgets();
+                return true;
+            }
+            captureUnsupported = false;
             int mods = modsOf(input.modifiers());
             // 与另一功能完全相同的「键 + 修饰键」组合不可用：忽略输入并保持监听
             boolean conflicts = listeningFor == CAPTURE_TOGGLE
@@ -175,6 +188,7 @@ public class ModConfigScreen extends Screen {
             }
             listeningFor = 0;
             captureConflict = false;
+            captureUnsupported = false;
             rebuildWidgets();
             return true;
         }
