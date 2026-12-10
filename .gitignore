@@ -9,3 +9,6 @@ out/
 
 # Fabric dev run dir
 run/
+
+# Distribution
+dist/
