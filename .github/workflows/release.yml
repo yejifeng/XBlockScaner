@@ -4,7 +4,7 @@ on:
   push:
     tags:
       # 匹配 1.0.0+1.21.11 或 1.0.0+26.3 这类格式的 Tag
-      - '*.*.*+*'
+      - 'v*'
   # 支持在 GitHub 网页端手动选择分支触发
   workflow_dispatch:
 
