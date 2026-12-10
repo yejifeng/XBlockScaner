@@ -122,7 +122,14 @@ public class ModConfig {
                     && data.toggleKeyMods == data.clearKeyMods) {
                 data.clearKeyMods ^= MOD_CTRL;
             }
-            if (migrated) save();
+            if (migrated) {
+                // 迁移会重置自定义键位，先备份旧配置便于恢复
+                try {
+                    Files.copy(CONFIG_PATH, CONFIG_PATH.resolveSibling("xblockscaner.json.pre-v3.bak"),
+                            StandardCopyOption.REPLACE_EXISTING);
+                } catch (IOException ignored) {}
+                save();
+            }
         } catch (Exception e) {
             System.err.println("[XBlockScaner] 配置读取失败，重置默认: " + e.getMessage());
             // 先备份原文件，避免暂时性 IO 错误导致可恢复配置被覆盖

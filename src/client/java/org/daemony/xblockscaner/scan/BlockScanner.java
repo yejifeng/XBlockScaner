@@ -1,5 +1,6 @@
 package org.daemony.xblockscaner.scan;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -29,6 +30,8 @@ public class BlockScanner {
     public static final double CULL_DISTANCE = 256.0;
     /** 会话内条目上限，超出时按距玩家距离淘汰最远条目，防止长时间跑图无限增长 */
     private static final int MAX_SAVED_BLOCKS = 20000;
+    /** 清理阶段真伪复判的分帧预算（条/ tick） */
+    private static final int CLEANUP_RECHECK_PER_TICK = 16;
 
     private volatile boolean enabled = false;
     private final Set<BlockPos> antiXrayBlocks = new HashSet<>();
@@ -47,6 +50,9 @@ public class BlockScanner {
     // 分帧扫描
     private int scanCursorX, scanCursorZ;
     private boolean scanInProgress;
+    // 清理真伪复判队列：方块存在性即时清理，真伪分帧复判
+    private final ArrayDeque<BlockPos> cleanupQueue = new ArrayDeque<>();
+    private final Set<BlockPos> cleanupPending = new HashSet<>();
 
     private static final Direction[] DIRECTIONS = Direction.values();
 
@@ -66,6 +72,7 @@ public class BlockScanner {
                 client.player.sendOverlayMessage(Component.literal("§6[XBlockScaner] §aON"));
         } else {
             antiXrayBlocks.clear();
+            clearCleanupState();
             blocksSnapshot = Collections.emptyList();
             blocksDirty = true;
             scanInProgress = false;
@@ -76,12 +83,18 @@ public class BlockScanner {
 
     public void clearAll(Minecraft client) {
         antiXrayBlocks.clear();
+        clearCleanupState();
         blocksDirty = true;
         lastCenterChunkX = Integer.MAX_VALUE;
         lastCenterChunkZ = Integer.MAX_VALUE;
         lastScanTime = 0;
         if (client.player != null)
             client.player.sendOverlayMessage(Component.literal("§6[XBlockScaner] §c已重新扫描"));
+    }
+
+    private void clearCleanupState() {
+        cleanupQueue.clear();
+        cleanupPending.clear();
     }
 
     // ==================== 查询 ====================
@@ -150,12 +163,15 @@ public class BlockScanner {
         if (world != lastWorld) {
             lastWorld = world;
             antiXrayBlocks.clear();
+            clearCleanupState();
             blocksDirty = true;
             debrisCacheTime = 0;
             lastCenterChunkX = Integer.MAX_VALUE;
             lastCenterChunkZ = Integer.MAX_VALUE;
             lastScanTime = 0;
         }
+
+        recheckDebrisQueue(world);
 
         BlockPos playerPos = client.player.blockPosition();
         int chunkX = playerPos.getX() >> 4;
@@ -191,7 +207,7 @@ public class BlockScanner {
         }
 
         if (scanCursorX > maxCX) {
-            // 本轮完成，清理已消失/已挖掉的残骸
+            // 本轮完成：立即清理方块已消失的条目，真伪复判入队分帧执行
             antiXrayBlocks.removeIf(pos -> {
                 if (!inChunkRange(pos, minCX, maxCX, minCZ, maxCZ)) return false;
                 int posCX = pos.getX() >> 4, posCZ = pos.getZ() >> 4;
@@ -204,8 +220,9 @@ public class BlockScanner {
                 for (int dx = -2; dx <= 2; dx++)
                     for (int dz = -2; dz <= 2; dz++)
                         if (!world.hasChunk(posCX + dx, posCZ + dz)) return false;
-                // 是残骸但是假货 → 清除
-                return !isRealDebris(world, pos);
+                // 真伪复判入队，分帧执行，避免单 tick 集中 BFS
+                if (cleanupPending.add(pos)) cleanupQueue.add(pos);
+                return false;
             });
             pruneIfOversized(playerPos);
             blocksDirty = true;
@@ -215,6 +232,31 @@ public class BlockScanner {
         if (antiXrayBlocks.size() > MAX_SAVED_BLOCKS && now - lastPruneTime >= 1000) {
             lastPruneTime = now;
             pruneIfOversized(playerPos);
+        }
+    }
+
+    /** 分帧复判真伪，避免清理阶段集中 BFS 造成单 tick 卡顿 */
+    private void recheckDebrisQueue(Level world) {
+        for (int i = 0; i < CLEANUP_RECHECK_PER_TICK && !cleanupQueue.isEmpty(); i++) {
+            BlockPos pos = cleanupQueue.poll();
+            cleanupPending.remove(pos);
+            if (!antiXrayBlocks.contains(pos)) continue;
+            int posCX = pos.getX() >> 4, posCZ = pos.getZ() >> 4;
+            if (!world.hasChunk(posCX, posCZ)) continue;
+            if (!world.getBlockState(pos).is(Blocks.ANCIENT_DEBRIS)) {
+                antiXrayBlocks.remove(pos);
+                blocksDirty = true;
+                continue;
+            }
+            boolean chunksLoaded = true;
+            for (int dx = -2; dx <= 2 && chunksLoaded; dx++)
+                for (int dz = -2; dz <= 2; dz++)
+                    if (!world.hasChunk(posCX + dx, posCZ + dz)) { chunksLoaded = false; break; }
+            if (!chunksLoaded) continue; // 范围未全加载，留待下一轮重新入队
+            if (!isRealDebris(world, pos)) {
+                antiXrayBlocks.remove(pos);
+                blocksDirty = true;
+            }
         }
     }
 
@@ -310,8 +352,8 @@ public class BlockScanner {
         LevelChunk chunk = world.getChunk(cx, cz);
         int sy = chunk.getSectionIndex(pos.getY());
         LevelChunkSection section = chunk.getSections()[sy];
-        // chunk 数据未就绪（空 section）→ 不当空气
-        if (section == null || section.hasOnlyAir()) return false;
-        return world.getBlockState(pos).isAir();
+        // 客户端已加载区块数据完整：空 section 即全空气；仅 null section 保守处理
+        if (section == null) return false;
+        return section.hasOnlyAir() || world.getBlockState(pos).isAir();
     }
 }
