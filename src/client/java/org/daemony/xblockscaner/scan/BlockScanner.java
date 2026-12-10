@@ -198,6 +198,8 @@ public class BlockScanner {
             blocksDirty = true;
             scanInProgress = false;
         }
+        // 持续移动时扫描轮可能永不完成，超限淘汰在此兜底（仅超限 tick 排序）
+        if (antiXrayBlocks.size() > MAX_SAVED_BLOCKS) pruneIfOversized(playerPos);
     }
 
     /** 超出上限时按距玩家距离淘汰最远条目，防止会话内无限增长 */

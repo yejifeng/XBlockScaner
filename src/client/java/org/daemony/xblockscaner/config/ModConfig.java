@@ -7,8 +7,10 @@ import org.lwjgl.glfw.GLFW;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 
 /**
  * 功能总开关与 HUD 配置（config/xblockscaner.json）。
@@ -105,10 +107,20 @@ public class ModConfig {
     }
 
     public static void save() {
+        Path tmp = CONFIG_PATH.resolveSibling("xblockscaner.json.tmp");
         try {
             Files.createDirectories(CONFIG_PATH.getParent());
-            Files.writeString(CONFIG_PATH, GSON.toJson(data), StandardCharsets.UTF_8);
-        } catch (IOException ignored) {}
+            Files.writeString(tmp, GSON.toJson(data), StandardCharsets.UTF_8);
+            // 原子替换，避免中断写入产生截断 JSON
+            try {
+                Files.move(tmp, CONFIG_PATH,
+                        StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(tmp, CONFIG_PATH, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (IOException e) {
+            System.err.println("[XBlockScaner] 保存配置失败: " + e.getMessage());
+        }
     }
 
     public static class ConfigData {

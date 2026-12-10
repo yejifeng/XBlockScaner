@@ -83,7 +83,11 @@ public class BlockRenderPipeline {
                 lastErrorLogMs = now;
                 System.err.println("[XBlockScaner] Render error: " + e.getMessage());
             }
-            buffer = null;
+            // 尽力结算未完成的构建器并归还 allocator 内存（已 end 过的会抛异常，忽略）
+            if (buffer != null) {
+                try { buffer.end().close(); } catch (Exception ignored) {}
+                buffer = null;
+            }
         }
     }
 
