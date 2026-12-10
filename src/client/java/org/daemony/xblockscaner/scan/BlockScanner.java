@@ -97,9 +97,12 @@ public class BlockScanner {
 
     public int getAntiXrayCountNear(double x, double y, double z, double maxDistSq) {
         if (!enabled) return 0;
+        Level world = Minecraft.getInstance().level;
+        if (world == null) return 0;
         int count = 0;
         for (BlockPos pos : antiXrayBlocks)
-            if (pos.distToCenterSqr(x, y, z) <= maxDistSq) count++;
+            if (pos.distToCenterSqr(x, y, z) <= maxDistSq
+                    && world.getBlockState(pos).is(Blocks.ANCIENT_DEBRIS)) count++;
         return count;
     }
 

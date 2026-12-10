@@ -3,6 +3,7 @@ package org.daemony.xblockscaner.hud;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.world.phys.Vec3;
 import org.daemony.xblockscaner.config.ModConfig;
 import org.daemony.xblockscaner.scan.BlockScanner;
 
@@ -17,8 +18,9 @@ public class ScanHud {
         if (!ModConfig.blockScanner()) return;
         if (!BlockScanner.getInstance().isEnabled()) return;
 
+        Vec3 camera = client.gameRenderer.mainCamera().position();
         int blocks = BlockScanner.getInstance().getAntiXrayCountNear(
-                client.player.getX(), client.player.getY(), client.player.getZ(),
+                camera.x, camera.y, camera.z,
                 BlockScanner.CULL_DISTANCE * BlockScanner.CULL_DISTANCE);
         int items = BlockScanner.getInstance().getDebrisItems(client).size();
 

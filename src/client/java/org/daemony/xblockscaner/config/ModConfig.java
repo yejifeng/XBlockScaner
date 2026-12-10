@@ -2,6 +2,8 @@ package org.daemony.xblockscaner.config;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import net.fabricmc.loader.api.FabricLoader;
 import com.mojang.blaze3d.platform.InputConstants;
 
@@ -89,10 +91,18 @@ public class ModConfig {
                 return;
             }
             String json = Files.readString(CONFIG_PATH, StandardCharsets.UTF_8);
-            ConfigData loaded = GSON.fromJson(json, ConfigData.class);
-            if (loaded != null) data = loaded;
+            JsonObject root = JsonParser.parseString(json).getAsJsonObject();
+            ConfigData loaded = GSON.fromJson(root, ConfigData.class);
+            if (loaded != null) {
+                // Gson 对缺失字段取默认值，需显式识别无版本号的旧格式
+                if (!root.has("configVersion") || root.get("configVersion").isJsonNull()) {
+                    loaded.configVersion = 0;
+                }
+                data = loaded;
+            }
+            boolean migrated = data.configVersion < CONFIG_VERSION;
             // 26.3 起键码为 SDL scancode，旧版 GLFW 键码会指向错误按键：旧配置统一重置为默认绑定
-            if (data.configVersion < CONFIG_VERSION) {
+            if (migrated) {
                 data.toggleKeyCode = InputConstants.KEY_X;
                 data.toggleKeyMods = 0;
                 data.clearKeyCode = InputConstants.KEY_X;
@@ -112,9 +122,11 @@ public class ModConfig {
                     && data.toggleKeyMods == data.clearKeyMods) {
                 data.clearKeyMods ^= MOD_CTRL;
             }
+            if (migrated) save();
         } catch (Exception e) {
-            e.printStackTrace();
+            System.err.println("[XBlockScaner] 配置读取失败，重置默认: " + e.getMessage());
             data = new ConfigData();
+            save();
         }
     }
 

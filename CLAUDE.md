@@ -28,7 +28,7 @@ JAVA_HOME=/Applications/RustRover.app/Contents/jbr/Contents/Home ./gradlew runCl
 - 真残骸判定 `BlockScanner.isRealDebris()`：任一相邻方块为熔岩 → 真；否则从 6 个方向分别 BFS，BFS 途中触达熔岩也判真，单次 BFS 空气数 ≥23 → 真；触碰 ≥2 种堡垒方块（下界砖/磨制黑石砖/荧石/骨块）→ 假。
 - 扫描结果**不持久化**：每次进入世界/切换维度（`world != lastWorld`）清空集合并从头重扫；无残骸坐标存档文件。
 - 数据文件：仅 `config/xblockscaner.json`（ModConfig：`blockScanner` / `scanRadiusChunks` / `hudHeightPercent` / `toggleKeyCode` / `toggleKeyMods` / `clearKeyCode` / `clearKeyMods` / `configVersion`；按键码为 SDL scancode（26.3 起，当前 configVersion=3）；修饰键位掩码 Ctrl=1 / Alt=2 / Shift=4；HUD 高度钳制 5~95，默认 25；渲染时另按快捷栏高度钳制 y，保证文字位于底部快捷栏上方）。
-- 旧配置文件缺失或非法键码（≤0 或 ≥512）时，`ModConfig.load()` 回退为默认 X；26.3 起键码为 SDL scancode，`configVersion < 3` 的旧配置（含 1.x 的 GLFW 键码）统一重置为默认绑定（X / Ctrl+X）。
+- 旧配置文件缺失或非法键码（≤0 或 ≥512）时，`ModConfig.load()` 回退为默认 X；26.3 起键码为 SDL scancode，`configVersion < 3`（含缺失版本号，经 JSON 字段检测识别）的旧配置统一重置为默认绑定（X / Ctrl+X）并立即回写 v3；配置解析失败时回退默认并覆盖损坏文件。
 
 ## 关键约定
 
@@ -38,6 +38,6 @@ JAVA_HOME=/Applications/RustRover.app/Contents/jbr/Contents/Home ./gradlew runCl
 - 渲染仅绘制距相机 ≤256 且当前方块仍为 `ANCIENT_DEBRIS` 的条目（防幻影框/控制 gizmo 数量）。
 - 设置界面滑块拖动期间只更新内存（`setHudHeightPercentNoSave`），「完成」与 Esc 均走 `onClose()` 统一保存；配置写入为临时文件 + 原子替换，失败打印 stderr；点击任意控件会先结束按键监听（`mouseClicked` 重置 `listeningFor`）。
 - 按键捕获冲突拦截：候选与另一功能「键+修饰」完全相同时忽略输入、按钮红字提示并保持监听；`ModConfig.load()` 对已存在的相同绑定翻转计数刷新键的 Ctrl 位。
-- 查询缓存：`getAntiXrayBlocks()` 返回只读的脏标记快照，任何修改 `antiXrayBlocks` 的位置都必须置 `blocksDirty = true`；HUD 计数用 `getAntiXrayCountNear(playerPos, CULL_DISTANCE²)`，与渲染共用 `CULL_DISTANCE=256` 常量口径；`getDebrisItems()` 有 100ms TTL 缓存，HUD 与渲染共用。
+- 查询缓存：`getAntiXrayBlocks()` 返回只读的脏标记快照，任何修改 `antiXrayBlocks` 的位置都必须置 `blocksDirty = true`；HUD 计数用 `getAntiXrayCountNear(cameraPos, CULL_DISTANCE²)` 并校验方块仍为残骸，与渲染共用同一距离/校验口径；`getDebrisItems()` 有 100ms TTL 缓存，HUD 与渲染共用。
 - 本项目有意去掉了父项目的辉矿扫描、挖矿路径/拐点/目标渲染、`ModConfig` 主开关与 `toggleMushroomVisible` 死代码，不要重新引入。
 - 用户可见聊天消息使用 `§` 颜色码；代码注释保持中文、简短。
