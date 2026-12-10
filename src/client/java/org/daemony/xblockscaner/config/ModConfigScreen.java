@@ -156,6 +156,8 @@ public class ModConfigScreen extends Screen {
                 return true;
             }
             if (isModifierKey(code)) return true;
+            // 仅支持 Ctrl/Alt/Shift，Super 组合忽略并保持监听
+            if ((input.modifiers() & InputConstants.MOD_SUPER) != 0) return true;
             int mods = modsOf(input.modifiers());
             // 与另一功能完全相同的「键 + 修饰键」组合不可用：忽略输入并保持监听
             boolean conflicts = listeningFor == CAPTURE_TOGGLE

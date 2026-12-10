@@ -125,6 +125,11 @@ public class ModConfig {
             if (migrated) save();
         } catch (Exception e) {
             System.err.println("[XBlockScaner] 配置读取失败，重置默认: " + e.getMessage());
+            // 先备份原文件，避免暂时性 IO 错误导致可恢复配置被覆盖
+            try {
+                Files.move(CONFIG_PATH, CONFIG_PATH.resolveSibling("xblockscaner.json.bak"),
+                        StandardCopyOption.REPLACE_EXISTING);
+            } catch (IOException ignored) {}
             data = new ConfigData();
             save();
         }

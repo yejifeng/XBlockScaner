@@ -15,6 +15,7 @@ import org.daemony.xblockscaner.scan.BlockScanner;
 public class XBlockScanerClient implements ClientModInitializer {
     private static boolean prevToggleDown;
     private static boolean prevClearDown;
+    private static boolean prevScreenOpen;
 
     @Override
     public void onInitializeClient() {
@@ -30,6 +31,13 @@ public class XBlockScanerClient implements ClientModInitializer {
 
             boolean toggleDown = InputConstants.isKeyDown(ModConfig.toggleKeyCode());
             boolean clearDown = InputConstants.isKeyDown(ModConfig.clearKeyCode());
+            boolean screenOpen = client.gui.screen() != null;
+            // 界面开关瞬间同步边沿状态，避免用于关闭界面的按键穿透触发
+            if (screenOpen != prevScreenOpen) {
+                prevToggleDown = toggleDown;
+                prevClearDown = clearDown;
+                prevScreenOpen = screenOpen;
+            }
             boolean togglePressed = toggleDown && !prevToggleDown;
             boolean clearPressed = clearDown && !prevClearDown;
             prevToggleDown = toggleDown;
@@ -39,7 +47,7 @@ public class XBlockScanerClient implements ClientModInitializer {
             if (!ModConfig.blockScanner()) return;
 
             // 屏幕打开时（如聊天输入）只消费边沿、不触发功能
-            if (client.gui.screen() == null) {
+            if (!screenOpen) {
                 boolean ctrl = InputConstants.isKeyDown(InputConstants.KEY_LCONTROL)
                         || InputConstants.isKeyDown(InputConstants.KEY_RCONTROL);
                 boolean alt = InputConstants.isKeyDown(InputConstants.KEY_LALT)
@@ -53,7 +61,7 @@ public class XBlockScanerClient implements ClientModInitializer {
                 }
             }
 
-            if (BlockScanner.getInstance().isEnabled()) {
+            if (BlockScanner.getInstance().isEnabled() && !screenOpen) {
                 BlockScanner.getInstance().scanIfNeeded(client);
             }
         });

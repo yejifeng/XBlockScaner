@@ -195,13 +195,15 @@ public class BlockScanner {
             antiXrayBlocks.removeIf(pos -> {
                 if (!inChunkRange(pos, minCX, maxCX, minCZ, maxCZ)) return false;
                 int posCX = pos.getX() >> 4, posCZ = pos.getZ() >> 4;
-                // 3×3 邻域未全部加载时无法可靠判定真伪，保守保留
-                for (int dx = -1; dx <= 1; dx++)
-                    for (int dz = -1; dz <= 1; dz++)
-                        if (!world.hasChunk(posCX + dx, posCZ + dz)) return false;
+                // 自身区块未加载时无法判断方块是否仍在，保守保留
+                if (!world.hasChunk(posCX, posCZ)) return false;
                 var bs = world.getBlockState(pos);
                 // 方块已不是残骸（被挖掉）→ 清除
                 if (!bs.is(Blocks.ANCIENT_DEBRIS)) return true;
+                // BFS 最远约 23 格，需 ±2 区块全部加载才能可靠复判真伪
+                for (int dx = -2; dx <= 2; dx++)
+                    for (int dz = -2; dz <= 2; dz++)
+                        if (!world.hasChunk(posCX + dx, posCZ + dz)) return false;
                 // 是残骸但是假货 → 清除
                 return !isRealDebris(world, pos);
             });
