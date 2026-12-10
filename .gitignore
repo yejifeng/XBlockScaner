@@ -3,6 +3,9 @@
 build/
 out/
 
+# Distribution
+dist/
+
 # IDE
 .idea/
 *.iml
