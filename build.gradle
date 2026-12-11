@@ -34,16 +34,34 @@ dependencies {
     implementation "com.terraformersmc:modmenu:22.0.0-rc.1"
 }
 
+def mcVersionParts = project.minecraft_version.tokenize('.')
+def mcMajorMinor = "${mcVersionParts[0]}.${mcVersionParts[1]}"
+def mcNextMinor = "${mcVersionParts[0]}.${mcVersionParts[1].toInteger() + 1}"
+def fabricMcRange = "~${mcMajorMinor}.0"
+def neoforgeMcRange = "[${mcMajorMinor}, ${mcNextMinor})"
+
 processResources {
     inputs.property "version", project.version
     inputs.property "minecraft_version", project.minecraft_version
     inputs.property "loader_version", project.loader_version
+    inputs.property "fabric_mc_range", fabricMcRange
+    inputs.property "neoforge_mc_range", neoforgeMcRange
     filteringCharset "UTF-8"
 
+    // 仅对模组元数据启用模板替换，避免误伤其他 JSON/TOML 资源
     filesMatching("fabric.mod.json") {
         expand "version": project.version,
                 "minecraft_version": project.minecraft_version,
-                "loader_version": project.loader_version
+                "loader_version": project.loader_version,
+                "fabric_mc_range": fabricMcRange,
+                "neoforge_mc_range": neoforgeMcRange
+    }
+    filesMatching("META-INF/neoforge.mods.toml") {
+        expand "version": project.version,
+                "minecraft_version": project.minecraft_version,
+                "loader_version": project.loader_version,
+                "fabric_mc_range": fabricMcRange,
+                "neoforge_mc_range": neoforgeMcRange
     }
 }
 
