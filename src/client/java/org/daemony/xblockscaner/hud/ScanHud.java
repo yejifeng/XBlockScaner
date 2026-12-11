@@ -2,6 +2,7 @@ package org.daemony.xblockscaner.hud;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.Vec3;
 import org.daemony.xblockscaner.config.ModConfig;
 import org.daemony.xblockscaner.scan.BlockScanner;
@@ -23,10 +24,11 @@ public class ScanHud {
                 BlockScanner.CULL_DISTANCE * BlockScanner.CULL_DISTANCE);
         int items = BlockScanner.getInstance().getDebrisItems(client).size();
 
-        String blocksText = "远古残骸" + blocks + "个";
-        String separator = " | ";
-        String itemsText = "残骸掉落物" + items + "个";
-        int totalWidth = client.font.width(blocksText + separator + itemsText);
+        Component blocksText = Component.translatable("xblockscaner.hud.blocks", blocks);
+        Component separator = Component.literal(" | ");
+        Component itemsText = Component.translatable("xblockscaner.hud.items", items);
+        int totalWidth = client.font.width(blocksText) + client.font.width(separator)
+                + client.font.width(itemsText);
         int scaledWidth = client.getWindow().getGuiScaledWidth();
         int scaledHeight = client.getWindow().getGuiScaledHeight();
         int x = (scaledWidth - totalWidth) / 2;
@@ -41,7 +43,7 @@ public class ScanHud {
     }
 
     private static int drawText(GuiGraphicsExtractor extractor, Minecraft client,
-            String text, int color, int x, int y) {
+            Component text, int color, int x, int y) {
         extractor.text(client.font, text, x, y, color, true);
         return client.font.width(text);
     }

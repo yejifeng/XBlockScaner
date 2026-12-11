@@ -13,11 +13,13 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.daemony.xblockscaner.config.ModConfig;
 
 /**
@@ -44,11 +46,17 @@ public class BlockScanner {
     // HUD 计数 100ms 缓存（唯一调用方 ScanHud 使用固定裁剪半径）
     private int nearCountCache;
     private long nearCountCacheTime;
+    // 渲染可见列表 100ms 缓存：距相机 ≤CULL_DISTANCE 且方块校验通过，与 HUD 缓存同口径
+    private List<BlockPos> visibleCache = Collections.emptyList();
+    private long visibleCacheTime;
     private int lastCenterChunkX = Integer.MAX_VALUE;
     private int lastCenterChunkZ = Integer.MAX_VALUE;
     private long lastScanTime;
     private long lastPruneTime;
     private Level lastWorld;
+    private int lastRadius = -1;
+    // 本轮已扫描的 chunk（一轮跨多 tick，须为字段）：完成清理时跳过其复判，避免重复 BFS
+    private final Set<Long> scannedChunks = new HashSet<>();
 
     // 分帧扫描
     private int scanCursorX, scanCursorZ;
@@ -77,8 +85,10 @@ public class BlockScanner {
         } else {
             antiXrayBlocks.clear();
             clearCleanupState();
+            scannedChunks.clear();
             blocksSnapshot = Collections.emptyList();
             blocksDirty = true;
+            visibleCacheTime = 0;
             scanInProgress = false;
             if (client.player != null)
                 client.player.sendOverlayMessage(Component.literal("§6[XBlockScaner] §cOFF"));
@@ -88,13 +98,15 @@ public class BlockScanner {
     public void clearAll(Minecraft client) {
         antiXrayBlocks.clear();
         clearCleanupState();
+        scannedChunks.clear();
         blocksDirty = true;
         nearCountCacheTime = 0;
+        visibleCacheTime = 0;
         lastCenterChunkX = Integer.MAX_VALUE;
         lastCenterChunkZ = Integer.MAX_VALUE;
         lastScanTime = 0;
         if (client.player != null)
-            client.player.sendOverlayMessage(Component.literal("§6[XBlockScaner] §c已重新扫描"));
+            client.player.sendOverlayMessage(Component.translatable("xblockscaner.message.cleared"));
     }
 
     private void clearCleanupState() {
@@ -128,6 +140,23 @@ public class BlockScanner {
         return count;
     }
 
+    /** 渲染可见残骸：100ms 缓存复用校验结果，避免每帧对范围内条目逐条 getBlockState */
+    public List<BlockPos> getVisibleBlocks(Vec3 camera) {
+        if (!enabled) return Collections.emptyList();
+        long now = System.currentTimeMillis();
+        if (now - visibleCacheTime < 100) return visibleCache;
+        Level world = Minecraft.getInstance().level;
+        if (world == null) return Collections.emptyList();
+        double cullSq = CULL_DISTANCE * CULL_DISTANCE;
+        List<BlockPos> result = new ArrayList<>();
+        for (BlockPos pos : getAntiXrayBlocks())
+            if (pos.distToCenterSqr(camera) <= cullSq
+                    && world.getBlockState(pos).is(Blocks.ANCIENT_DEBRIS)) result.add(pos);
+        visibleCache = result;
+        visibleCacheTime = now;
+        return result;
+    }
+
     public List<BlockPos> getDebrisItems(Minecraft client) {
         if (!enabled) return Collections.emptyList();
         long now = System.currentTimeMillis();
@@ -141,7 +170,7 @@ public class BlockScanner {
                 world.getMinY(),
                 client.player.getZ() - radius * 16,
                 client.player.getX() + radius * 16 + 16,
-                world.getMaxY(),
+                world.getMaxY() + 1,
                 client.player.getZ() + radius * 16 + 16);
         for (ItemEntity entity : world.getEntitiesOfClass(ItemEntity.class, box,
                 e -> e.getItem().is(Items.ANCIENT_DEBRIS)))
@@ -173,9 +202,13 @@ public class BlockScanner {
             lastWorld = world;
             antiXrayBlocks.clear();
             clearCleanupState();
+            scannedChunks.clear();
             blocksDirty = true;
             debrisCacheTime = 0;
             nearCountCacheTime = 0;
+            visibleCacheTime = 0;
+            scanInProgress = false;
+            lastPruneTime = 0;
             lastCenterChunkX = Integer.MAX_VALUE;
             lastCenterChunkZ = Integer.MAX_VALUE;
             lastScanTime = 0;
@@ -188,19 +221,36 @@ public class BlockScanner {
         int chunkZ = playerPos.getZ() >> 4;
         long now = System.currentTimeMillis();
         final int radius = ModConfig.scanRadiusChunks();
+        // 半径变更：旧范围结果失效，清空重扫，避免残留坐标或新环带漏扫
+        if (radius != lastRadius) {
+            lastRadius = radius;
+            antiXrayBlocks.clear();
+            clearCleanupState();
+            scannedChunks.clear();
+            blocksDirty = true;
+            debrisCacheTime = 0;
+            nearCountCacheTime = 0;
+            visibleCacheTime = 0;
+            scanInProgress = false;
+            lastCenterChunkX = Integer.MAX_VALUE;
+            lastCenterChunkZ = Integer.MAX_VALUE;
+            lastScanTime = 0;
+        }
         final int minCX = chunkX - radius;
         final int maxCX = chunkX + radius;
         final int minCZ = chunkZ - radius;
         final int maxCZ = chunkZ + radius;
 
-        if (chunkX != lastCenterChunkX || chunkZ != lastCenterChunkZ
-                || (now - lastScanTime >= SCAN_COOLDOWN_MS && !scanInProgress)) {
+        // 进行中的轮次不被移动/冷却打断，保证能完成并进入清理阶段
+        if ((chunkX != lastCenterChunkX || chunkZ != lastCenterChunkZ
+                || now - lastScanTime >= SCAN_COOLDOWN_MS) && !scanInProgress) {
             lastCenterChunkX = chunkX;
             lastCenterChunkZ = chunkZ;
             lastScanTime = now;
             scanCursorX = minCX;
             scanCursorZ = minCZ;
             scanInProgress = true;
+            scannedChunks.clear();
         }
 
         if (!scanInProgress) return;
@@ -210,6 +260,7 @@ public class BlockScanner {
             for (; scanCursorZ <= maxCZ && scanned < CHUNKS_PER_TICK; scanCursorZ++) {
                 if (world.hasChunk(scanCursorX, scanCursorZ)) {
                     scanAntiXray(world, scanCursorX, scanCursorZ, antiXrayBlocks);
+                    scannedChunks.add(ChunkPos.pack(scanCursorX, scanCursorZ));
                 }
                 scanned++;
             }
@@ -227,13 +278,13 @@ public class BlockScanner {
                 // 方块已不是残骸（被挖掉）→ 清除
                 if (!bs.is(Blocks.ANCIENT_DEBRIS)) return true;
                 // BFS 最远约 23 格，需 ±2 区块全部加载才能可靠复判真伪
-                for (int dx = -2; dx <= 2; dx++)
-                    for (int dz = -2; dz <= 2; dz++)
-                        if (!world.hasChunk(posCX + dx, posCZ + dz)) return false;
-                // 真伪复判入队，分帧执行，避免单 tick 集中 BFS
-                if (cleanupPending.add(pos)) cleanupQueue.add(pos);
+                if (!isRecheckAreaLoaded(world, posCX, posCZ)) return false;
+                // 本轮扫描时已做过真伪 BFS 的 chunk 跳过；仅补判扫描时未加载的 chunk
+                if (!scannedChunks.contains(ChunkPos.pack(posCX, posCZ))
+                        && cleanupPending.add(pos)) cleanupQueue.add(pos);
                 return false;
             });
+            visibleCacheTime = 0;
             pruneIfOversized(playerPos);
             blocksDirty = true;
             scanInProgress = false;
@@ -256,16 +307,14 @@ public class BlockScanner {
             if (!world.getBlockState(pos).is(Blocks.ANCIENT_DEBRIS)) {
                 antiXrayBlocks.remove(pos);
                 blocksDirty = true;
+                visibleCacheTime = 0;
                 continue;
             }
-            boolean chunksLoaded = true;
-            for (int dx = -2; dx <= 2 && chunksLoaded; dx++)
-                for (int dz = -2; dz <= 2; dz++)
-                    if (!world.hasChunk(posCX + dx, posCZ + dz)) { chunksLoaded = false; break; }
-            if (!chunksLoaded) continue; // 范围未全加载，留待下一轮重新入队
+            if (!isRecheckAreaLoaded(world, posCX, posCZ)) continue; // 范围未全加载，留待下一轮重新入队
             if (!isRealDebris(world, pos)) {
                 antiXrayBlocks.remove(pos);
                 blocksDirty = true;
+                visibleCacheTime = 0;
             }
         }
     }
@@ -278,11 +327,20 @@ public class BlockScanner {
         antiXrayBlocks.clear();
         antiXrayBlocks.addAll(sorted.subList(0, MAX_SAVED_BLOCKS));
         blocksDirty = true;
+        visibleCacheTime = 0;
     }
 
     private static boolean inChunkRange(BlockPos pos, int minCX, int maxCX, int minCZ, int maxCZ) {
         int cx = pos.getX() >> 4, cz = pos.getZ() >> 4;
         return cx >= minCX && cx <= maxCX && cz >= minCZ && cz <= maxCZ;
+    }
+
+    /** 真伪复判所需 ±2 区块是否全部加载（覆盖 BFS 最远约 23 格） */
+    private static boolean isRecheckAreaLoaded(Level world, int cx, int cz) {
+        for (int dx = -2; dx <= 2; dx++)
+            for (int dz = -2; dz <= 2; dz++)
+                if (!world.hasChunk(cx + dx, cz + dz)) return false;
+        return true;
     }
 
     /** 反矿透扫描：找所有残骸 → BFS判断真残骸 */
@@ -306,6 +364,12 @@ public class BlockScanner {
                         if (isRealDebris(world, mutable)) {
                             out.add(new BlockPos(wx, wy, wz));
                             blocksDirty = true;
+                        } else if (out.contains(mutable)
+                                && isRecheckAreaLoaded(world, chunkX, chunkZ)) {
+                            // 已记录条目复判为假（环境已变）：即时剔除，不依赖完成时二次 BFS
+                            out.remove(mutable);
+                            blocksDirty = true;
+                            visibleCacheTime = 0;
                         }
                     }
                 }

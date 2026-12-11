@@ -23,7 +23,7 @@ public class ModConfigScreen extends Screen {
     private boolean captureUnsupported;
 
     public ModConfigScreen(Screen parent) {
-        super(Component.literal("XBlockScaner 配置"));
+        super(Component.translatable("xblockscaner.config.title"));
         this.parent = parent;
     }
 
@@ -32,14 +32,16 @@ public class ModConfigScreen extends Screen {
         int cx = this.width / 2;
         int y = 45;
 
-        addToggle(cx, y, "残骸扫描总开关", ModConfig.blockScanner(), ModConfig::setBlockScanner);
+        addToggle(cx, y, "xblockscaner.config.block_scanner", ModConfig.blockScanner(), ModConfig::setBlockScanner);
         y += 32;
-        addSpinner(cx, y, "扫描半径", ModConfig.scanRadiusChunks(),
-                ModConfig::setScanRadiusChunks, 1, 16, " 区块");
+        addSpinner(cx, y, "xblockscaner.config.scan_radius_value", ModConfig.scanRadiusChunks(),
+                ModConfig::setScanRadiusChunks, 1, 16);
         y += 28;
-        addKeyButton(cx, y, CAPTURE_TOGGLE, "开关键", ModConfig.toggleKeyCode(), ModConfig.toggleKeyMods());
+        addKeyButton(cx, y, CAPTURE_TOGGLE, "xblockscaner.config.toggle_key",
+                ModConfig.toggleKeyCode(), ModConfig.toggleKeyMods());
         y += 24;
-        addKeyButton(cx, y, CAPTURE_CLEAR, "计数刷新键", ModConfig.clearKeyCode(), ModConfig.clearKeyMods());
+        addKeyButton(cx, y, CAPTURE_CLEAR, "xblockscaner.config.clear_key",
+                ModConfig.clearKeyCode(), ModConfig.clearKeyMods());
         y += 32;
         addRenderableWidget(Button.builder(Component.literal("§7[ - ]"), btn -> {
             if (ModConfig.hudHeightPercent() > 5) {
@@ -57,25 +59,23 @@ public class ModConfigScreen extends Screen {
         y += 24;
 
         addRenderableWidget(Button.builder(
-                Component.literal("完成"),
+                Component.translatable("xblockscaner.config.done"),
                 btn -> onClose()
         ).bounds(cx - 50, y, 100, 20).build());
     }
 
-    private void addKeyButton(int cx, int y, int captureTarget, String label, int keyCode, int mods) {
-        String text;
+    private void addKeyButton(int cx, int y, int captureTarget, String labelKey, int keyCode, int mods) {
+        Component text;
         if (listeningFor == captureTarget) {
-            if (captureUnsupported) {
-                text = "§c仅支持 Ctrl/Alt/Shift（Esc 取消）";
-            } else if (captureConflict) {
-                text = "§c组合已被占用，请按其它组合（Esc 取消）";
-            } else {
-                text = "§e按下新按键组合...（Esc 取消）";
-            }
+            text = Component.translatable(captureUnsupported
+                    ? "xblockscaner.config.capture_unsupported"
+                    : captureConflict ? "xblockscaner.config.capture_conflict"
+                    : "xblockscaner.config.capture_prompt");
         } else {
-            text = label + ": §b" + bindingName(keyCode, mods);
+            text = Component.translatable(labelKey)
+                    .append(Component.literal(": §b" + bindingName(keyCode, mods)));
         }
-        addRenderableWidget(Button.builder(Component.literal(text), btn -> {
+        addRenderableWidget(Button.builder(text, btn -> {
             listeningFor = captureTarget;
             captureConflict = false;
             captureUnsupported = false;
@@ -138,7 +138,7 @@ public class ModConfigScreen extends Screen {
         public void extractWidgetRenderState(GuiGraphicsExtractor context) {
             super.extractWidgetRenderState(context);
             context.centeredText(Minecraft.getInstance().font,
-                    Component.literal("HUD显示高度: " + currentPercent() + "%"),
+                    Component.translatable("xblockscaner.config.hud_height", currentPercent()),
                     getX() + getWidth() / 2, getY() + (getHeight() - 8) / 2, 0xFFFFFFFF);
         }
     }
@@ -146,10 +146,14 @@ public class ModConfigScreen extends Screen {
     @Override
     public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
         // 点击任意控件（含捕获按钮本身）先结束按键监听；捕获按钮随后会重新进入监听
+        boolean wasListening = listeningFor != 0;
         listeningFor = 0;
         captureConflict = false;
         captureUnsupported = false;
-        return super.mouseClicked(click, doubled);
+        boolean handled = super.mouseClicked(click, doubled);
+        // 仅在退出捕获时重建按钮文案，避免无条件重建打断滑块拖动
+        if (wasListening && listeningFor == 0) rebuildWidgets();
+        return handled;
     }
 
     @Override
@@ -195,24 +199,24 @@ public class ModConfigScreen extends Screen {
         return super.keyPressed(input);
     }
 
-    private void addToggle(int cx, int y, String label, boolean current,
+    private void addToggle(int cx, int y, String labelKey, boolean current,
                            java.util.function.Consumer<Boolean> setter) {
-        addRenderableWidget(Button.builder(
-                Component.literal((current ? "§a[✓] " : "§c[✗] ") + label),
-                btn -> {
-                    setter.accept(!current);
-                    rebuildWidgets();
-                }
-        ).bounds(cx - 120, y, 240, 20).build());
+        Component text = Component.translatable(
+                current ? "xblockscaner.config.toggle_on" : "xblockscaner.config.toggle_off",
+                Component.translatable(labelKey));
+        addRenderableWidget(Button.builder(text, btn -> {
+            setter.accept(!current);
+            rebuildWidgets();
+        }).bounds(cx - 120, y, 240, 20).build());
     }
 
-    private void addSpinner(int cx, int y, String name, int value,
+    private void addSpinner(int cx, int y, String valueKey, int value,
                             java.util.function.Consumer<Integer> setter,
-                            int min, int max, String unit) {
+                            int min, int max) {
         addRenderableWidget(Button.builder(Component.literal("§7[ - ]"),
                 btn -> { if (value > min) { setter.accept(value - 1); rebuildWidgets(); } }
         ).bounds(cx - 90, y, 40, 20).build());
-        addRenderableWidget(Button.builder(Component.literal(name + ": " + value + unit), btn -> {}
+        addRenderableWidget(Button.builder(Component.translatable(valueKey, value), btn -> {}
         ).bounds(cx - 50, y, 100, 20).build());
         addRenderableWidget(Button.builder(Component.literal("§a[ + ]"),
                 btn -> { if (value < max) { setter.accept(value + 1); rebuildWidgets(); } }
@@ -229,7 +233,10 @@ public class ModConfigScreen extends Screen {
 
     @Override
     public void onClose() {
-        ModConfig.save();
+        // 保存失败时给出可见提示，避免修改静默丢失
+        if (!ModConfig.save() && minecraft != null && minecraft.player != null)
+            minecraft.player.sendOverlayMessage(
+                    Component.translatable("xblockscaner.config.save_failed"));
         minecraft.gui.setScreen(parent);
     }
 }

@@ -6,8 +6,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -34,19 +32,17 @@ public class BlockRenderPipeline {
     private void render(LevelSubmitContext context) {
         if (!ModConfig.blockScanner()) return;
         if (!BlockScanner.getInstance().isEnabled()) return;
-        Level world = Minecraft.getInstance().level;
-        if (world == null) return;
 
         Vec3 camera = context.levelState().cameraRenderState.pos;
 
-        // 距离裁剪 + 方块校验：防止已挖除/失效坐标渲染幻影框，并控制 gizmo 数量
-        for (BlockPos pos : BlockScanner.getInstance().getAntiXrayBlocks()) {
+        // 方块校验由 100ms 可见列表缓存完成；这里再做逐帧精确距离裁剪
+        for (BlockPos pos : BlockScanner.getInstance().getVisibleBlocks(camera)) {
             if (pos.distToCenterSqr(camera) > CULL_DISTANCE_SQ) continue;
-            if (!world.getBlockState(pos).is(Blocks.ANCIENT_DEBRIS)) continue;
             Gizmos.cuboid(box(pos), ANTI_XRAY_STYLE).setAlwaysOnTop();
         }
 
         for (BlockPos pos : BlockScanner.getInstance().getDebrisItems(Minecraft.getInstance())) {
+            if (pos.distToCenterSqr(camera) > CULL_DISTANCE_SQ) continue;
             Gizmos.cuboid(box(pos), DEBRIS_ITEM_STYLE).setAlwaysOnTop();
         }
     }

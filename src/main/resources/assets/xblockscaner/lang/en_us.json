@@ -1,2 +1,19 @@
 {
+  "xblockscaner.config.title": "XBlockScaner Config",
+  "xblockscaner.config.block_scanner": "Debris Scan Master Switch",
+  "xblockscaner.config.scan_radius_value": "Scan Radius: %s chunks",
+  "xblockscaner.config.toggle_key": "Toggle Key",
+  "xblockscaner.config.clear_key": "Refresh Count Key",
+  "xblockscaner.config.toggle_on": "§a[✓] %s",
+  "xblockscaner.config.toggle_off": "§c[✗] %s",
+  "xblockscaner.config.capture_prompt": "§ePress a new key combo... (Esc to cancel)",
+  "xblockscaner.config.capture_conflict": "§cCombo already in use, press another (Esc to cancel)",
+  "xblockscaner.config.capture_unsupported": "§cOnly Ctrl/Alt/Shift is supported (Esc to cancel)",
+  "xblockscaner.config.hud_height": "HUD Height: %s%%",
+  "xblockscaner.config.done": "Done",
+  "xblockscaner.config.save_failed": "§6[XBlockScaner] §cFailed to save config; changes may be lost",
+  "xblockscaner.hud.blocks": "Ancient Debris: %s",
+  "xblockscaner.hud.items": "Debris Drops: %s",
+  "xblockscaner.message.cleared": "§6[XBlockScaner] §cRescanned",
+  "modmenu.descriptionTranslation.xblockscaner": "Scans Nether ancient debris blocks and drops, highlighting them through walls."
 }

@@ -139,7 +139,8 @@ public class ModConfig {
         }
     }
 
-    public static void save() {
+    /** @return 是否成功写入磁盘（失败已打印 stderr，调用方可追加可见提示） */
+    public static boolean save() {
         Path tmp = CONFIG_PATH.resolveSibling("xblockscaner.json.tmp");
         try {
             Files.createDirectories(CONFIG_PATH.getParent());
@@ -151,8 +152,10 @@ public class ModConfig {
             } catch (AtomicMoveNotSupportedException e) {
                 Files.move(tmp, CONFIG_PATH, StandardCopyOption.REPLACE_EXISTING);
             }
+            return true;
         } catch (IOException e) {
             System.err.println("[XBlockScaner] 保存配置失败: " + e.getMessage());
+            return false;
         }
     }
 

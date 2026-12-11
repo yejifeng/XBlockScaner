@@ -54,9 +54,13 @@ public class XBlockScanerClient implements ClientModInitializer {
                         || InputConstants.isKeyDown(InputConstants.KEY_RALT);
                 boolean shift = InputConstants.isKeyDown(InputConstants.KEY_LSHIFT)
                         || InputConstants.isKeyDown(InputConstants.KEY_RSHIFT);
-                if (togglePressed && ModConfig.matchesMods(ModConfig.toggleKeyMods(), ctrl, alt, shift)) {
+                // 捕获期不支持 Super，运行期同样屏蔽，避免 macOS ⌘+X 等系统组合误触
+                boolean superDown = InputConstants.isKeyDown(InputConstants.KEY_LGUI)
+                        || InputConstants.isKeyDown(InputConstants.KEY_RGUI);
+                if (!superDown && togglePressed && ModConfig.matchesMods(ModConfig.toggleKeyMods(), ctrl, alt, shift)) {
                     BlockScanner.getInstance().toggle(client);
-                } else if (clearPressed && ModConfig.matchesMods(ModConfig.clearKeyMods(), ctrl, alt, shift)) {
+                } else if (!superDown && clearPressed && BlockScanner.getInstance().isEnabled()
+                        && ModConfig.matchesMods(ModConfig.clearKeyMods(), ctrl, alt, shift)) {
                     BlockScanner.getInstance().clearAll(client);
                 }
             }

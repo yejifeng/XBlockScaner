@@ -1,2 +1,19 @@
 {
+  "xblockscaner.config.title": "XBlockScaner 配置",
+  "xblockscaner.config.block_scanner": "残骸扫描总开关",
+  "xblockscaner.config.scan_radius_value": "扫描半径: %s 区块",
+  "xblockscaner.config.toggle_key": "开关键",
+  "xblockscaner.config.clear_key": "计数刷新键",
+  "xblockscaner.config.toggle_on": "§a[✓] %s",
+  "xblockscaner.config.toggle_off": "§c[✗] %s",
+  "xblockscaner.config.capture_prompt": "§e按下新按键组合...（Esc 取消）",
+  "xblockscaner.config.capture_conflict": "§c组合已被占用，请按其它组合（Esc 取消）",
+  "xblockscaner.config.capture_unsupported": "§c仅支持 Ctrl/Alt/Shift（Esc 取消）",
+  "xblockscaner.config.hud_height": "HUD显示高度: %s%%",
+  "xblockscaner.config.done": "完成",
+  "xblockscaner.config.save_failed": "§6[XBlockScaner] §c配置保存失败，修改可能未写入",
+  "xblockscaner.hud.blocks": "远古残骸%s个",
+  "xblockscaner.hud.items": "残骸掉落物%s个",
+  "xblockscaner.message.cleared": "§6[XBlockScaner] §c已重新扫描",
+  "modmenu.descriptionTranslation.xblockscaner": "下界残骸方块与掉落物扫描，穿墙高亮显示。"
 }
