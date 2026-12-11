@@ -1,7 +1,7 @@
 package org.daemony.xblockscaner.render;
 
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gizmos.GizmoStyle;
@@ -31,7 +31,7 @@ public class BlockRenderPipeline {
         LevelRenderEvents.BEFORE_GIZMOS.register(this::render);
     }
 
-    private void render(LevelRenderContext context) {
+    private void render(LevelSubmitContext context) {
         if (!ModConfig.blockScanner()) return;
         if (!BlockScanner.getInstance().isEnabled()) return;
         Level world = Minecraft.getInstance().level;

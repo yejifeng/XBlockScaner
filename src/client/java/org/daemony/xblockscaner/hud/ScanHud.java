@@ -1,6 +1,5 @@
 package org.daemony.xblockscaner.hud;
 
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.phys.Vec3;
@@ -11,7 +10,7 @@ import org.daemony.xblockscaner.scan.BlockScanner;
  * 扫描 HUD：屏幕指定高度（默认 25%）处居中显示残骸方块与掉落物数量。
  */
 public class ScanHud {
-    public static void extractRenderState(GuiGraphicsExtractor extractor, DeltaTracker tickCounter) {
+    public static void extractRenderState(GuiGraphicsExtractor extractor) {
         Minecraft client = Minecraft.getInstance();
         if (client.player == null || client.level == null) return;
         if (client.gui.hud.isHidden()) return;

@@ -14,11 +14,14 @@ XBlockScaner 是一个 Fabric **客户端**模组：扫描已加载下界区块�
 
 | Minecraft | 分支 | Java | Fabric Loader | Fabric API | Mod Menu |
 |---|---|---|---|---|---|
+| 26.4 | `mc-26.4` | 25 | 0.20.1 | 0.169.3+26.4 | 22.0.0-rc.1 |
 | 26.3 | `mc-26.3` | 25 | 0.20.1 | 0.169.0+26.3 | 21.0.3 |
 | 26.2 | `mc-26.2` | 25 | 0.20.1 | 0.161.1+26.2 | 20.0.5 |
 | 1.21.11 | `mc-1.21.11` | 21 | 0.18.4 | 0.141.3+1.21.11 | 11.0.3 |
 
-构建产物按 `xblockscaner-<mod_version>+<minecraft_version>.jar` 命名，例如 `xblockscaner-2.0.0+26.3.jar`，不同 MC 版本不会混用。
+26.4 目前仅有 Mod Menu 22.0.0-rc.1（该版本线尚无稳定版）。
+
+构建产物按 `xblockscaner-<mod_version>+<minecraft_version>.jar` 命名，例如 `xblockscaner-2.0.0+26.4.jar`，不同 MC 版本不会混用。
 
 ## 安装
 
@@ -58,8 +61,8 @@ JAVA_HOME=/path/to/jdk-25 ./gradlew build
 
 ## 多版本说明
 
-- 26.3 / 26.2 使用 Mojang 官方名源码（无 Yarn/intermediary）；1.21.11 使用 Yarn 映射。
-- 26.3 键码为 SDL scancode；1.21.11 / 26.2 为 GLFW 键码。共用同一 `config/xblockscaner.json` 时，在 26.3 与旧版本之间切换会重置快捷键（配置会先备份为 `.pre-v3.bak` / `.pre-262.bak`，可手动恢复）。
+- 26.4 / 26.3 / 26.2 使用 Mojang 官方名源码（无 Yarn/intermediary）；1.21.11 使用 Yarn 映射。
+- 26.4 / 26.3 键码为 SDL scancode；1.21.11 / 26.2 为 GLFW 键码。共用同一 `config/xblockscaner.json` 时，在 26.4/26.3 与旧版本之间切换会重置快捷键（配置会先备份为 `.pre-v3.bak` / `.pre-262.bak`，可手动恢复）；26.3 与 26.4 之间可复用同一配置，不会触发迁移。
 - 各版本产物名携带 MC 版本号，请注意选择与游戏版本匹配的 jar。
 
 ## 许可证

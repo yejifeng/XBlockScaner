@@ -135,8 +135,8 @@ public class ModConfigScreen extends Screen {
         }
 
         @Override
-        public void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
-            super.extractWidgetRenderState(context, mouseX, mouseY, delta);
+        public void extractWidgetRenderState(GuiGraphicsExtractor context) {
+            super.extractWidgetRenderState(context);
             context.centeredText(Minecraft.getInstance().font,
                     Component.literal("HUD显示高度: " + currentPercent() + "%"),
                     getX() + getWidth() / 2, getY() + (getHeight() - 8) / 2, 0xFFFFFFFF);
@@ -220,9 +220,9 @@ public class ModConfigScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor context) {
         context.fill(0, 0, width, height, 0x80000000);
-        super.extractRenderState(context, mouseX, mouseY, delta);
+        super.extractRenderState(context);
         context.centeredText(font, Component.literal("XBlockScaner 配置"),
                 width / 2, 15, 0xFFFFFF);
     }
