@@ -24,6 +24,7 @@ jobs:
           # 【注意】1.21.11 分支填 '21'；26.2 和 26.3 分支填 '25'
           java-version: '25'
           distribution: 'temurin'
+          cache: 'gradle'
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
