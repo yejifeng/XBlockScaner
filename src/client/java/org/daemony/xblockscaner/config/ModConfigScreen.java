@@ -131,7 +131,7 @@ public class ModConfigScreen extends Screen {
 
         @Override
         protected void applyValue() {
-            ModConfig.setHudHeightPercentNoSave(currentPercent());
+            ModConfig.setHudHeightPercent(currentPercent());
         }
 
         @Override

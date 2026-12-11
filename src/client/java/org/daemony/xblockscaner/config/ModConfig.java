@@ -40,26 +40,20 @@ public class ModConfig {
     }
 
     public static boolean blockScanner() { return data.blockScanner; }
-    public static void setBlockScanner(boolean v) { data.blockScanner = v; save(); }
+    public static void setBlockScanner(boolean v) { data.blockScanner = v; }
 
     public static int scanRadiusChunks() {
         return Math.max(1, Math.min(16, data.scanRadiusChunks));
     }
     public static void setScanRadiusChunks(int v) {
         data.scanRadiusChunks = Math.max(1, Math.min(16, v));
-        save();
     }
 
     public static int hudHeightPercent() {
         return Math.max(5, Math.min(95, data.hudHeightPercent));
     }
+    /** 仅更新内存，配置界面关闭时统一落盘 */
     public static void setHudHeightPercent(int v) {
-        data.hudHeightPercent = Math.max(5, Math.min(95, v));
-        save();
-    }
-
-    /** 滑块拖动期间只更新内存，界面关闭时统一落盘 */
-    static void setHudHeightPercentNoSave(int v) {
         data.hudHeightPercent = Math.max(5, Math.min(95, v));
     }
 
@@ -68,7 +62,6 @@ public class ModConfig {
     public static void setToggleBinding(int keyCode, int mods) {
         data.toggleKeyCode = keyCode;
         data.toggleKeyMods = mods;
-        save();
     }
 
     public static int clearKeyCode() { return data.clearKeyCode; }
@@ -76,7 +69,6 @@ public class ModConfig {
     public static void setClearBinding(int keyCode, int mods) {
         data.clearKeyCode = keyCode;
         data.clearKeyMods = mods;
-        save();
     }
 
     /** 修饰键是否与绑定完全一致（精确匹配，避免无修饰的键被 Ctrl/Alt/Shift 误触发） */

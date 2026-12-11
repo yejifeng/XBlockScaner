@@ -36,7 +36,7 @@ JAVA_HOME=/Applications/RustRover.app/Contents/jbr/Contents/Home ./gradlew runCl
 - 总开关 `ModConfig.blockScanner()` 为 false 时：所有快捷键无效、停止扫描、隐藏 HUD 且不渲染高亮框；按键边沿状态仍在每 tick 采样消费，重新开启不会误解发。
 - 会话内集合上限 20000 条（`MAX_SAVED_BLOCKS`），每轮全量扫描结束后超出部分按距玩家距离由远及近淘汰；清理 `removeIf` 在方块所在区块未加载时保守保留；真伪复判要求 ±2 区块全部加载（覆盖 BFS 23 格范围）并分帧执行（每 tick 最多 16 条），清理队列在关闭扫描/重扫/切维度时清空。
 - 渲染仅绘制距相机 ≤256 且当前方块仍为 `ANCIENT_DEBRIS` 的条目（防幻影框/控制 gizmo 数量）。
-- 设置界面滑块拖动期间只更新内存（`setHudHeightPercentNoSave`），「完成」与 Esc 均走 `onClose()` 统一保存；配置写入为临时文件 + 原子替换，失败打印 stderr；点击任意控件会先结束按键监听（`mouseClicked` 重置 `listeningFor`）。
+- 配置 setter 仅更新内存（含滑块拖动），「完成」与 Esc 均走 `onClose()` 统一保存，异常退出会丢失未保存修改；配置写入为临时文件 + 原子替换，失败打印 stderr；点击任意控件会先结束按键监听（`mouseClicked` 重置 `listeningFor`）。
 - 按键捕获冲突拦截：候选与另一功能「键+修饰」完全相同时忽略输入、按钮红字提示并保持监听；`ModConfig.load()` 对已存在的相同绑定翻转计数刷新键的 Ctrl 位。
 - 查询缓存：`getAntiXrayBlocks()` 返回只读的脏标记快照，任何修改 `antiXrayBlocks` 的位置都必须置 `blocksDirty = true`；HUD 计数用 `getAntiXrayCountNear(cameraPos, CULL_DISTANCE²)` 并校验方块仍为残骸，与渲染共用同一距离/校验口径；`getDebrisItems()` 有 100ms TTL 缓存，HUD 与渲染共用。
 - 本项目有意去掉了父项目的辉矿扫描、挖矿路径/拐点/目标渲染、`ModConfig` 主开关与 `toggleMushroomVisible` 死代码，不要重新引入。

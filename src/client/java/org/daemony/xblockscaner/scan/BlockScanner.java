@@ -41,6 +41,9 @@ public class BlockScanner {
     // 掉落物查询 100ms 缓存，HUD 与渲染共用
     private List<BlockPos> debrisCache = Collections.emptyList();
     private long debrisCacheTime;
+    // HUD 计数 100ms 缓存（唯一调用方 ScanHud 使用固定裁剪半径）
+    private int nearCountCache;
+    private long nearCountCacheTime;
     private int lastCenterChunkX = Integer.MAX_VALUE;
     private int lastCenterChunkZ = Integer.MAX_VALUE;
     private long lastScanTime;
@@ -64,6 +67,7 @@ public class BlockScanner {
 
     public void toggle(Minecraft client) {
         enabled = !enabled;
+        nearCountCacheTime = 0;
         if (enabled) {
             lastCenterChunkX = Integer.MAX_VALUE;
             lastCenterChunkZ = Integer.MAX_VALUE;
@@ -85,6 +89,7 @@ public class BlockScanner {
         antiXrayBlocks.clear();
         clearCleanupState();
         blocksDirty = true;
+        nearCountCacheTime = 0;
         lastCenterChunkX = Integer.MAX_VALUE;
         lastCenterChunkZ = Integer.MAX_VALUE;
         lastScanTime = 0;
@@ -110,12 +115,16 @@ public class BlockScanner {
 
     public int getAntiXrayCountNear(double x, double y, double z, double maxDistSq) {
         if (!enabled) return 0;
+        long now = System.currentTimeMillis();
+        if (now - nearCountCacheTime < 100) return nearCountCache;
         Level world = Minecraft.getInstance().level;
         if (world == null) return 0;
         int count = 0;
         for (BlockPos pos : antiXrayBlocks)
             if (pos.distToCenterSqr(x, y, z) <= maxDistSq
                     && world.getBlockState(pos).is(Blocks.ANCIENT_DEBRIS)) count++;
+        nearCountCache = count;
+        nearCountCacheTime = now;
         return count;
     }
 
@@ -166,6 +175,7 @@ public class BlockScanner {
             clearCleanupState();
             blocksDirty = true;
             debrisCacheTime = 0;
+            nearCountCacheTime = 0;
             lastCenterChunkX = Integer.MAX_VALUE;
             lastCenterChunkZ = Integer.MAX_VALUE;
             lastScanTime = 0;
@@ -319,7 +329,7 @@ public class BlockScanner {
             Set<BlockPos> visited = new HashSet<>();
             java.util.ArrayDeque<BlockPos> queue = new java.util.ArrayDeque<>();
             Set<net.minecraft.world.level.block.Block> touchedBastion = new HashSet<>();
-            visited.add(pos);
+            visited.add(pos.immutable());
             visited.add(start);
             queue.add(start);
             int airCount = 0;
